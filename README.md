@@ -90,6 +90,19 @@ When in interactive shell mode:
 * you can use the global variable $filter to filter reports
 ```
 
+#### Rendering Markdown Notes (`mkdown2pdf`)
+
+RockBooks also includes a standalone `mkdown2pdf` utility for rendering Markdown (`.md`) files—such as notes in `worksheets/`—into PDF and/or HTML without requiring external tools like Pandoc or Chrome:
+
+```
+mkdown2pdf worksheets/                    # Render changed .md files to PDF alongside sources
+mkdown2pdf --html worksheets/notes.md     # Render HTML only
+mkdown2pdf --both -o rendered/ worksheets/ # Mirror both PDF and HTML into rendered/
+mkdown2pdf --force worksheets/            # Re-render even if outputs are up-to-date
+```
+
+Run `mkdown2pdf --help` for all options.
+
 ----
 
 ## What RockBooks Is Not
