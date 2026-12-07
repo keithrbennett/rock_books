@@ -52,6 +52,9 @@ RSpec.describe RockBooks::CommandLineInterface do
         expect(cli.find_command_action('jo')).not_to be_nil
         expect(cli.find_command_action('c')).not_to be_nil
         expect(cli.find_command_action('unknown_cmd')).to be_nil
+        expect(cli.respond_to?(:write_reports)).to be true
+        expect(cli.respond_to?(:rec)).to be true
+        expect(cli.respond_to?(:unknown_cmd)).to be false
       end
     end
   end
@@ -72,6 +75,7 @@ RSpec.describe RockBooks::CommandLineInterface do
         expect(cli.cmd_rec(['m'])).to be_an(Array)
         expect(cli.cmd_rec(['e'])).to be_an(Array)
         expect(cli.cmd_rec(['u'])).to be_an(Array)
+        expect(cli.cmd_rec(['x'])).to eq(missing: rec_all[:missing], unused: rec_all[:unused])
 
         rep = cli.cmd_rep
         expect(rep.keys).to include(:bs_is, :journals, :receipts)
@@ -113,6 +117,8 @@ RSpec.describe RockBooks::CommandLineInterface do
 
           ARGV.replace(['bogus_cmd'])
           expect { suppress_io { cli.process_command_line } }.to raise_error(RockBooks::CommandLineInterface::BadCommandError)
+          expect { cli.call }.to output(/Unrecognized command/).to_stdout
+            .and raise_error(SystemExit) { |err| expect(err.status).to eq(-1) }
         ensure
           ARGV.replace(original_argv)
         end

@@ -377,9 +377,8 @@ When in interactive shell mode:
       return nil if command_string.nil?
 
       result = commands.detect do |cmd|
-        cmd.max_string.start_with?(command_string) \
-      &&
-          command_string.length >= cmd.min_string.length  # e.g. 'c' by itself should not work
+        cmd.max_string.start_with?(command_string) &&
+          command_string.length >= cmd.min_string.length # e.g. 'c' by itself should not work
       end
       result&.action
     end
@@ -411,7 +410,7 @@ When in interactive shell mode:
       end
     rescue BadCommandError => e
       separator_line = "! #{'-' * 75} !\n"
-      puts '' << separator_line << e.to_s << "\n" << separator_line
+      puts "#{separator_line}#{e}\n#{separator_line}"
       exit(-1)
     end
   end
