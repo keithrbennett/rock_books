@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'pathname'
 
 module RockBooks
@@ -35,10 +37,10 @@ module RockBooks
 
         relative_dir = dir_parts.join(File::SEPARATOR)
         results << MarkdownFile.new(
-          source_path: path,
+          source_path:   path,
           relative_path: rel_path,
-          relative_dir: relative_dir,
-          basename: File.basename(path, '.md')
+          relative_dir:  relative_dir,
+          basename:      File.basename(path, '.md')
         )
       end.sort_by(&:relative_path)
     end

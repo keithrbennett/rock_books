@@ -1,6 +1,7 @@
+# frozen_string_literal: true
+
 module RockBooks
   class TxOneAccountData
-
     include TextReportHelper
 
     attr_reader :context, :account_code, :account, :entries, :account_total, :totals
@@ -12,7 +13,6 @@ module RockBooks
     end
 
     def fetch
-
       account = context.chart_of_accounts.account_for_code(account_code)
       account_string = "#{account.code} -- #{account.name}  (#{account.type.to_s.capitalize})"
       entries = Journal.entries_in_documents(context.journals, JournalEntryFilters.account_code(account_code))
@@ -22,10 +22,10 @@ module RockBooks
 
       {
         account_string: account_string,
-        entries: entries,
-        total: account_total,
-        totals: AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries)),
-        grand_total: totals.values.sum.round(2)
+        entries:        entries,
+        total:          account_total,
+        totals:         AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries)),
+        grand_total:    totals.values.sum.round(2),
       }
     end
   end

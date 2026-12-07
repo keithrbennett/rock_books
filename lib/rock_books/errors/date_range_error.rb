@@ -1,6 +1,7 @@
+# frozen_string_literal: true
+
 module RockBooks
   class DateRangeError < RuntimeError
-
     attr_reader :date, :start_date, :end_date, :extra_string
 
     def initialize(date, start_date, end_date, extra_string = nil)

@@ -1,21 +1,21 @@
+# frozen_string_literal: true
+
 require_relative 'report_context'
 
 
 module RockBooks
-class ReceiptsReport
+  class ReceiptsReport
+    include TextReportHelper
 
-  include TextReportHelper
+    attr_reader :context, :data
 
-  attr_reader :context, :data
+    def initialize(report_context, data)
+      @context = report_context
+      @data = data
+    end
 
-  def initialize(report_context, data)
-    @context = report_context
-    @data = data
+    def generate
+      ErbHelper.render_hashes('text/receipts_report.txt.erb', data, template_presentation_context)
+    end
   end
-
-
-  def generate
-    ErbHelper.render_hashes('text/receipts_report.txt.erb', data, template_presentation_context)
-  end
-end
 end

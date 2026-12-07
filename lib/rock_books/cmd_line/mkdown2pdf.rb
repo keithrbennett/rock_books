@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'optparse'
 require 'pathname'
 
@@ -18,11 +20,11 @@ module RockBooks
       @stdout = stdout
       @stderr = stderr
       @options = {
-        pdf: false,
-        html: false,
+        pdf:        false,
+        html:       false,
         output_dir: nil,
-        force: false,
-        quiet: false
+        force:      false,
+        quiet:      false,
       }
     end
 
@@ -62,9 +64,7 @@ module RockBooks
       process_entries(entries) ? 0 : 1
     end
 
-    private
-
-    def build_option_parser
+    private def build_option_parser
       OptionParser.new do |opts|
         opts.banner = 'Usage: mkdown2pdf [options] <file-or-dir> [...]'
         opts.separator ''
@@ -86,7 +86,8 @@ module RockBooks
           @options[:html] = true
         end
 
-        opts.on('-o', '--output-dir DIR', 'Write outputs into DIR (directories mirror subdirs; explicit files go in DIR)') do |dir|
+        opts.on('-o', '--output-dir DIR',
+          'Write outputs into DIR (directories mirror subdirs; explicit files go in DIR)') do |dir|
           @options[:output_dir] = dir
         end
 
@@ -110,7 +111,7 @@ module RockBooks
       end
     end
 
-    def collect_inputs(paths)
+    private def collect_inputs(paths)
       entries = []
 
       paths.each do |path|
@@ -123,16 +124,16 @@ module RockBooks
           found = MarkdownFileFinder.find(path, output_dir: @options[:output_dir])
           found.each do |md_file|
             entries << InputEntry.new(
-              source_path: md_file.source_path,
+              source_path:  md_file.source_path,
               relative_dir: md_file.relative_dir,
-              basename: md_file.basename
+              basename:     md_file.basename
             )
           end
         else
           entries << InputEntry.new(
-            source_path: path,
+            source_path:  path,
             relative_dir: '',
-            basename: File.basename(path, File.extname(path))
+            basename:     File.basename(path, File.extname(path))
           )
         end
       end
@@ -140,7 +141,7 @@ module RockBooks
       entries.uniq { |entry| canonical_path(entry.source_path) }
     end
 
-    def validate_output_dir
+    private def validate_output_dir
       out = @options[:output_dir]
       return true if out.nil?
 
@@ -157,7 +158,7 @@ module RockBooks
       true
     end
 
-    def canonical_path(path)
+    private def canonical_path(path)
       expanded = Pathname.new(File.expand_path(path))
       return File.realpath(expanded.to_s) if expanded.exist?
 
@@ -171,7 +172,7 @@ module RockBooks
       File.join(base, *trailing)
     end
 
-    def validate_targets(entries)
+    private def validate_targets(entries)
       seen_targets = {}
       source_paths = entries.map(&:source_path)
       canonical_sources = entries.each_with_object({}) do |entry, map|
@@ -193,7 +194,9 @@ module RockBooks
 
           canonical_target = canonical_path(target_path)
           overwrites_source = canonical_sources.key?(canonical_target) ||
-                              (File.exist?(target_path) && source_paths.any? { |src| File.identical?(src, target_path) })
+            (File.exist?(target_path) && source_paths.any? do |src|
+              File.identical?(src, target_path)
+            end)
 
           if overwrites_source
             @stderr.puts "Error: Refusing to overwrite source file: #{target_path}"
@@ -212,7 +215,7 @@ module RockBooks
       true
     end
 
-    def process_entries(entries)
+    private def process_entries(entries)
       all_ok = true
 
       entries.each do |entry|
@@ -228,8 +231,11 @@ module RockBooks
 
         begin
           content = File.read(entry.source_path, encoding: 'bom|utf-8')
-          raise Encoding::InvalidByteSequenceError, 'invalid byte sequence in UTF-8' unless content.valid_encoding?
-        rescue StandardError => e
+          unless content.valid_encoding?
+            raise Encoding::InvalidByteSequenceError,
+              'invalid byte sequence in UTF-8'
+          end
+        rescue => e
           @stderr.puts "Error: #{entry.source_path}: #{e.message}"
           all_ok = false
           next
@@ -239,27 +245,27 @@ module RockBooks
           begin
             MarkdownProcessor.render_pdf(pdf_path, content, { Title: entry.basename })
             log("Wrote: #{pdf_path}")
-          rescue StandardError => e
+          rescue => e
             @stderr.puts "Error (PDF): #{entry.source_path}: #{e.message}"
             all_ok = false
           end
         end
 
-        if need_html
-          begin
-            MarkdownProcessor.render_html(html_path, content, title: entry.basename)
-            log("Wrote: #{html_path}")
-          rescue StandardError => e
-            @stderr.puts "Error (HTML): #{entry.source_path}: #{e.message}"
-            all_ok = false
-          end
+        next unless need_html
+
+        begin
+          MarkdownProcessor.render_html(html_path, content, title: entry.basename)
+          log("Wrote: #{html_path}")
+        rescue => e
+          @stderr.puts "Error (HTML): #{entry.source_path}: #{e.message}"
+          all_ok = false
         end
       end
 
       all_ok
     end
 
-    def target_path_for(entry, ext)
+    private def target_path_for(entry, ext)
       filename = "#{entry.basename}.#{ext}"
       if @options[:output_dir]
         fragments = [@options[:output_dir]]
@@ -271,14 +277,14 @@ module RockBooks
       end
     end
 
-    def up_to_date?(source_path, target_path)
+    private def up_to_date?(source_path, target_path)
       return false if @options[:force]
       return false unless File.file?(target_path)
 
       File.mtime(target_path) >= File.mtime(source_path)
     end
 
-    def log(message)
+    private def log(message)
       @stdout.puts(message) unless @options[:quiet]
     end
   end

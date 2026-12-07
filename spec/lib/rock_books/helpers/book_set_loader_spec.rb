@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'tmpdir'
 require 'fileutils'
@@ -5,16 +7,18 @@ require 'ostruct'
 require_relative '../../../../lib/rock_books/helpers/book_set_loader'
 
 RSpec.describe RockBooks::BookSetLoader do
-  let(:sample_input_dir)   { File.expand_path('../../../../../sample_data/minimal/rockbooks-inputs', __FILE__) }
-  let(:sample_receipt_dir) { File.expand_path('../../../../../sample_data/minimal/receipts', __FILE__) }
+  let(:sample_input_dir)   do
+    File.expand_path('../../../../sample_data/minimal/rockbooks-inputs', __dir__)
+  end
+  let(:sample_receipt_dir) { File.expand_path('../../../../sample_data/minimal/receipts', __dir__) }
 
   def build_run_options(input_dir:, output_dir:, receipt_dir: sample_receipt_dir)
     OpenStruct.new(
-      input_dir: input_dir,
-      output_dir: output_dir,
-      receipt_dir: receipt_dir,
+      input_dir:         input_dir,
+      output_dir:        output_dir,
+      receipt_dir:       receipt_dir,
       extra_output_line: true,
-      do_receipts: true
+      do_receipts:       true
     )
   end
 
@@ -40,7 +44,9 @@ RSpec.describe RockBooks::BookSetLoader do
       File.write(File.join(dir, 'j.txt'), "@doc_type: journal\n")
       opts = build_run_options(input_dir: dir, output_dir: dir)
 
-      expect { described_class.load(opts) }.to raise_error(RockBooks::Error, /Chart of accounts file not found/)
+      expect do
+        described_class.load(opts)
+      end.to raise_error(RockBooks::Error, /Chart of accounts file not found/)
     end
   end
 
@@ -50,7 +56,9 @@ RSpec.describe RockBooks::BookSetLoader do
       File.write(File.join(dir, 'c2.txt'), "@doc_type: chart_of_accounts\n")
       opts = build_run_options(input_dir: dir, output_dir: dir)
 
-      expect { described_class.load(opts) }.to raise_error(RockBooks::Error, /Expected only 1 chart of accounts/)
+      expect do
+        described_class.load(opts)
+      end.to raise_error(RockBooks::Error, /Expected only 1 chart of accounts/)
     end
   end
 
@@ -67,7 +75,9 @@ RSpec.describe RockBooks::BookSetLoader do
       File.write(File.join(dir, 'unrelated.txt'), "no doc type header\n")
       opts = build_run_options(input_dir: dir, output_dir: dir)
 
-      expect { described_class.load(opts) }.to raise_error(RockBooks::Error, /No journal files found in directory/)
+      expect do
+        described_class.load(opts)
+      end.to raise_error(RockBooks::Error, /No journal files found in directory/)
     end
   end
 end

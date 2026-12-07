@@ -1,13 +1,11 @@
+# frozen_string_literal: true
+
 module RockBooks
-
   module Samples
-
-    module_function
-
-    def chart_of_accounts
+    module_function def chart_of_accounts
       ChartOfAccounts.from_string(
         <<~HEREDOC
-        
+
           @doc_type: chart_of_accounts
           @title: Chart of Accounts - 2018
           @entity: XYZ Consulting, Inc.

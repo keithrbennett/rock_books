@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'stringio'
 require 'tmpdir'
@@ -90,20 +92,20 @@ RSpec.describe RockBooks::Mkdown2Pdf do
 
       # Source older than output -> skipped
       File.utime(first_mtime - 10, first_mtime - 10, md_path)
-      stdout.reopen('')
+      stdout.reopen(+'')
       expect(run_cli(md_path)).to eq(0)
       expect(stdout.string).to include("Skipped (up-to-date): #{pdf_path}")
 
       # Source newer than output -> re-rendered
       File.utime(first_mtime + 10, first_mtime + 10, md_path)
-      stdout.reopen('')
+      stdout.reopen(+'')
       expect(run_cli(md_path)).to eq(0)
       expect(stdout.string).to include("Wrote: #{pdf_path}")
 
       # Forced re-render even when output is newer than source
       updated_mtime = File.mtime(pdf_path)
       File.utime(updated_mtime - 10, updated_mtime - 10, md_path)
-      stdout.reopen('')
+      stdout.reopen(+'')
       expect(run_cli('--force', md_path)).to eq(0)
       expect(stdout.string).to include("Wrote: #{pdf_path}")
     end
@@ -159,7 +161,7 @@ RSpec.describe RockBooks::Mkdown2Pdf do
       File.write(md_source, "# Notes\n")
       File.symlink(md_source, File.join(dir, 'notes.pdf'))
 
-      stderr.reopen('')
+      stderr.reopen(+'')
       expect(run_cli('--force', md_source)).to eq(1)
       expect(stderr.string).to include('Refusing to write through symlink')
       expect(File.read(md_source)).to eq("# Notes\n")
@@ -169,7 +171,7 @@ RSpec.describe RockBooks::Mkdown2Pdf do
       File.write(hl_source, "# Hard\n")
       File.link(hl_source, File.join(dir, 'hard.pdf'))
 
-      stderr.reopen('')
+      stderr.reopen(+'')
       expect(run_cli('--force', hl_source)).to eq(1)
       expect(stderr.string).to include('Refusing to overwrite source file')
       expect(File.read(hl_source)).to eq("# Hard\n")
@@ -182,7 +184,7 @@ RSpec.describe RockBooks::Mkdown2Pdf do
       File.write(a_md, "# A\n")
       File.write(out_pdf, 'KEEP ME')
 
-      stderr.reopen('')
+      stderr.reopen(+'')
       expect(run_cli('-o', out_dir, '--force', a_md, out_pdf)).to eq(1)
       expect(stderr.string).to include('Refusing to overwrite source file')
       expect(File.read(out_pdf)).to eq('KEEP ME')
@@ -201,11 +203,11 @@ RSpec.describe RockBooks::Mkdown2Pdf do
       expect(run_cli('-o', '', md_path)).to eq(1)
       expect(stderr.string).to include('Output directory cannot be empty')
 
-      stderr.reopen('')
+      stderr.reopen(+'')
       expect(run_cli('-o', existing_file, md_path)).to eq(1)
       expect(stderr.string).to include('not a directory')
 
-      stderr.reopen('')
+      stderr.reopen(+'')
       expect(run_cli('-o', dangling, md_path)).to eq(1)
       expect(stderr.string).to include('not a directory')
     end
@@ -258,11 +260,11 @@ RSpec.describe RockBooks::Mkdown2Pdf do
     expect(run_cli).to eq(1)
     expect(stderr.string).to include('Please specify one or more Markdown files or directories')
 
-    stderr.reopen('')
+    stderr.reopen(+'')
     expect(run_cli('/no/such/file.md')).to eq(1)
     expect(stderr.string).to include('Path not found')
 
-    stderr.reopen('')
+    stderr.reopen(+'')
     expect(run_cli('--bogus-flag')).to eq(1)
     expect(stderr.string).to include('invalid option')
   end
@@ -271,7 +273,7 @@ RSpec.describe RockBooks::Mkdown2Pdf do
     expect(run_cli('--help')).to eq(0)
     expect(stdout.string).to include('Usage: mkdown2pdf')
 
-    stdout.reopen('')
+    stdout.reopen(+'')
     expect(run_cli('--version')).to eq(0)
     expect(stdout.string).to include('mkdown2pdf')
   end
@@ -287,7 +289,7 @@ RSpec.describe RockBooks::Mkdown2Pdf do
       File.write(md_path, "# Doc\n")
       FileUtils.mkdir_p(File.join(dir, 'doc.html'))
 
-      stderr.reopen('')
+      stderr.reopen(+'')
       expect(run_cli('--both', md_path)).to eq(1)
       expect(stderr.string).to include("Error (HTML): #{md_path}:")
       expect(File.exist?(File.join(dir, 'doc.pdf'))).to be true

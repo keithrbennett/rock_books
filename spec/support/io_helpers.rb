@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'stringio'
 
 # Shared test helpers for capturing or suppressing stdout/stderr (adapted from cov-loupe).
@@ -36,8 +38,8 @@ module TestIOHelpers
   end
 
   # Capture only stderr for the duration of the block.
-  def capture_stderr(&block)
-    _result, _out, err = capture_io(swallow_exit: true, &block)
+  def capture_stderr(&)
+    _result, _out, err = capture_io(swallow_exit: true, &)
     err
   end
 end

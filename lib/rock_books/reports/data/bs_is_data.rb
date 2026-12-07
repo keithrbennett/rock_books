@@ -1,12 +1,12 @@
+# frozen_string_literal: true
+
 require_relative 'bs_is_section_data'
 require_relative '../../filters/journal_entry_filters'
 require_relative '../../documents/journal'
 require_relative '../report_context'
 
 module RockBooks
-
-class BsIsData
-
+  class BsIsData
     attr_reader :journals_acct_totals, :context, :start_date, :end_date, :totals
 
     def initialize(context)
@@ -18,7 +18,6 @@ class BsIsData
       @journals_acct_totals = AcctAmount.aggregate_amounts_by_account(acct_amounts)
     end
 
-
     def section_data(type)
       BsIsSectionData.new(type, context, journals_acct_totals).fetch
     end
@@ -29,37 +28,35 @@ class BsIsData
 
     def bal_sheet_data
       sections = {
-        asset:       section_data(:asset),
-        liability:   section_data(:liability),
-        equity:      section_data(:equity),
+        asset:     section_data(:asset),
+        liability: section_data(:liability),
+        equity:    section_data(:equity),
       }
       {
-          end_date:    end_date,
-          entity:      context.entity,
-          sections:    sections,
-          grand_total: grand_total(sections)
+        end_date:    end_date,
+        entity:      context.entity,
+        sections:    sections,
+        grand_total: grand_total(sections),
       }
     end
-
 
     def inc_stat_data
       income_section_data = section_data(:income)
       expense_section_data = section_data(:expense)
       net_income = (income_section_data[:acct_totals].values.sum.round(2) -
           expense_section_data[:acct_totals].values.sum.round(2)
-          ).round(2)
+                   ).round(2)
 
       {
-          start_date: start_date,
-          end_date:   end_date,
-          entity:     context.entity,
-          sections: {
-            income:     income_section_data,
-            expense:    expense_section_data,
-          },
-          net_income: net_income
+        start_date: start_date,
+        end_date:   end_date,
+        entity:     context.entity,
+        sections:   {
+          income:  income_section_data,
+          expense: expense_section_data,
+        },
+        net_income: net_income,
       }
     end
-
-end
+  end
 end

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'tmpdir'
 require 'fileutils'
@@ -34,14 +36,14 @@ RSpec.describe RockBooks::MarkdownProcessor do
 
   def decode_pdf_hex(hex)
     [hex].pack('H*')
-         .force_encoding('Windows-1252')
-         .encode('UTF-8', invalid: :replace, undef: :replace)
+      .force_encoding('Windows-1252')
+      .encode('UTF-8', invalid: :replace, undef: :replace)
   end
 
   def unescape_pdf_string(str)
     str.gsub(/\\([()\\])/, '\1')
-       .force_encoding('Windows-1252')
-       .encode('UTF-8', invalid: :replace, undef: :replace)
+      .force_encoding('Windows-1252')
+      .encode('UTF-8', invalid: :replace, undef: :replace)
   end
 
   let(:sample_markdown) do

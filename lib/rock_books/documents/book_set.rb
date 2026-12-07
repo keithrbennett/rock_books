@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'amazing_print'
 require 'os'
 
@@ -11,42 +13,32 @@ require 'erb'
 require 'open3'
 
 module RockBooks
-
   class BookSet < Struct.new(:run_options, :chart_of_accounts, :journals)
-
     FILTERS = JournalEntryFilters
 
-
-    def initialize(run_options, chart_of_accounts, journals)
-      super
-    end
 
 
     def extra_output_line
       run_options.extra_output_line
     end
 
-
     def journal_names
       journals.map(&:short_name)
     end
-    alias_method :jnames, :journal_names
+    alias jnames journal_names
 
 
-    # Note: Unfiltered!
+    # NOTE: Unfiltered!
     def all_acct_amounts
       @all_acct_amounts ||= Journal.acct_amounts_in_documents(journals)
     end
 
-
     def all_entries
       @all_entries ||= Journal.entries_in_documents(journals)
     end
-
 
     def all_reports(filter = nil)
       BookSetReporter.new(self, filter).get_all_report_data
     end
   end
 end
-

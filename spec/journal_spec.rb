@@ -1,12 +1,12 @@
+# frozen_string_literal: true
+
 require_relative 'spec_helper'
 require_relative 'samples'
 require_relative '../lib/rock_books/documents/journal'
 require 'amazing_print'
 
 module RockBooks
-
   RSpec.describe RockBooks::Journal do
-
     let(:test_date) { Date.iso8601('2018-05-13') }
 
     let(:chart_of_accounts) do
@@ -14,11 +14,11 @@ module RockBooks
         File.join(File.dirname(__FILE__), 'samples', 'chart_of_accounts.txt'))
     end
 
-    let(:fn_journal_from_string) { ->(string) { Journal.from_string(chart_of_accounts, string) } }
+    let(:fn_journal_from_string) { ->(string) { described_class.from_string(chart_of_accounts, string) } }
 
-    it "can be instantiated" do
+    it 'can be instantiated' do
       journal = fn_journal_from_string.('')
-      expect(journal).to be_a(Journal)
+      expect(journal).to be_a(described_class)
     end
 
     it 'can read its title' do
@@ -31,50 +31,51 @@ module RockBooks
     it 'can read its date prefix' do
       date_prefix = '2018-'
       data = '@date_prefix: ' + date_prefix
-      expect(Journal.from_string(chart_of_accounts, data).date_prefix).to eq(date_prefix)
+      expect(described_class.from_string(chart_of_accounts, data).date_prefix).to eq(date_prefix)
     end
 
     it 'correctly handles doc_type' do
       doc_type = 'journal'
       data = '@doc_type: ' + doc_type
-      expect(Journal.from_string(chart_of_accounts, data).doc_type).to eq(doc_type)
+      expect(described_class.from_string(chart_of_accounts, data).doc_type).to eq(doc_type)
     end
 
     it 'correctly parses a journal entry without a split and without a description' do
       data = "@account_code: ck.hsbc\n#{test_date} 333.33  loan.to.sh"
-      journal_entry = Journal.from_string(chart_of_accounts, data).entries.first
+      journal_entry = described_class.from_string(chart_of_accounts, data).entries.first
       expect(journal_entry.date).to eq(test_date)
 
       expected = [
-          AcctAmount.new(test_date, 'ck.hsbc', -333.33),
-          AcctAmount.new(test_date, 'loan.to.sh', 333.33)]
+        AcctAmount.new(test_date, 'ck.hsbc', -333.33),
+        AcctAmount.new(test_date, 'loan.to.sh', 333.33),
+      ]
       expect(journal_entry.acct_amounts).to eq(expected)
     end
 
     it 'correctly determines the main journal account' do
       acct_code = 'ck.hsbc'
       data = '@account_code: ' + acct_code
-      expect(Journal.from_string(chart_of_accounts, data).account_code).to eq(acct_code)
+      expect(described_class.from_string(chart_of_accounts, data).account_code).to eq(acct_code)
     end
 
     it 'can produce JSON which can then be parsed and entries contain the expect values' do
       account_code = 'ck.hsbc'
       data = "@account_code: #{account_code}\n2018-05-13 333.33  loan.to.sh"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
 
-      parsed_code = JSON.parse(journal.to_json)["account_code"]
+      parsed_code = JSON.parse(journal.to_json)['account_code']
       expect(parsed_code).to eq(account_code)
     end
 
     it 'can produce YAML which can then be parsed and entries contain the expected values' do
-
       acct_code_1 = 'ck.hsbc'
       acct_code_2 = 'loan.to.sh'
 
       data = "@account_code: #{acct_code_1}\n2018-05-13 333.33  #{acct_code_2}"
 
-      journal = Journal.from_string(chart_of_accounts, data)
-      parsed_journal = YAML.load(journal.to_yaml, permitted_classes: [RockBooks::JournalEntry, RockBooks::AcctAmount, Date, Symbol], aliases: true)
+      journal = described_class.from_string(chart_of_accounts, data)
+      parsed_journal = YAML.load(journal.to_yaml,
+        permitted_classes: [RockBooks::JournalEntry, RockBooks::AcctAmount, Date, Symbol], aliases: true)
 
       parsed_journal_code = parsed_journal[:account_code]
       expect(parsed_journal_code).to eq(acct_code_1)
@@ -84,34 +85,34 @@ module RockBooks
     end
 
     it 'can include a 1-line description' do
-      description = "Office Depot - Stapler, Shredder, Vacuum Cleaner"
+      description = 'Office Depot - Stapler, Shredder, Vacuum Cleaner'
       data = "@account_code: ck.hsbc\n2018-05-13 14.79  supplies\n#{description}\n2018-05-14  32.11  ship.exp\n"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.description).to start_with(description)
     end
 
     it 'can include a 2-line description' do
       description = "Office Depot - Stapler, Shredder, Vacuum Cleaner,\nPrinter paper, pens"
       data = "@account_code: ck.hsbc\n2018-05-13 14.79  ship.exp\n#{description}\n2018-05-14  32.11  supplies\n"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.description).to start_with(description)
     end
 
 
     it 'can produce an array of all the AcctAmounts for the journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n01  1.00  loan.to.sh\n"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
       expected = [
-          AcctAmount.new(Date.iso8601('2018-05-01'), 'ck.hsbc',   -1.00),
-          AcctAmount.new(Date.iso8601('2018-05-01'), 'loan.to.sh', 1.00),
+        AcctAmount.new(Date.iso8601('2018-05-01'), 'ck.hsbc',   -1.00),
+        AcctAmount.new(Date.iso8601('2018-05-01'), 'loan.to.sh', 1.00),
       ]
       expect(journal.acct_amounts).to eq(expected)
     end
 
     it 'can produce totals by account' do
-      data = "@account_code: ck.hsbc\n2018-05-13 1.00  supplies\n2018-05-14  10.00  ship.exp\n" \
-          << "2018-05-14  20.00  misc.exp\n\n2018-05-14  100.00  misc.exp"
-      journal = Journal.from_string(chart_of_accounts, data)
+      data = "@account_code: ck.hsbc\n2018-05-13 1.00  supplies\n2018-05-14  10.00  ship.exp\n" +
+        "2018-05-14  20.00  misc.exp\n\n2018-05-14  100.00  misc.exp"
+      journal = described_class.from_string(chart_of_accounts, data)
       totals = journal.totals_by_account
       expect(totals['ck.hsbc']).to eq(-131.00)
       expect(totals['supplies']).to eq(1.00)
@@ -119,27 +120,35 @@ module RockBooks
       expect(totals['misc.exp']).to eq(120.00)
     end
 
-    it %q{raises an error when an journal's main account code does not exist} do
+    it "raises an error when an journal's main account code does not exist" do
       bad_account_code = '666'
       data = "@account_code: #{bad_account_code}\n2018-05-13 1.00  ship.exp"
-      expect { suppress_io { Journal.from_string(chart_of_accounts, data) } }.to raise_error(AccountNotFoundError)
+      expect do
+        suppress_io do
+          described_class.from_string(chart_of_accounts, data)
+        end
+      end.to raise_error(AccountNotFoundError)
     end
 
-    it %q{raises an error when an entry's account code does not exist} do
+    it "raises an error when an entry's account code does not exist" do
       bad_account_code = '666'
       data = "@account_code: ck.hsbc\n2018-05-13 1.00  #{bad_account_code}"
-      expect { suppress_io { Journal.from_string(chart_of_accounts, data) } }.to raise_error(AccountNotFoundError)
+      expect do
+        suppress_io do
+          described_class.from_string(chart_of_accounts, data)
+        end
+      end.to raise_error(AccountNotFoundError)
     end
 
     it 'returns the correct transaction total of zero' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n01  1.00  ship.exp\n"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.total_amount).to eq(0)
     end
 
     it 'raises the correct negative error when an unbalanced transaction is specified in debit journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n@debit_or_credit: debit\n01  100.00  ship.exp  10.00\n"
-      create_bad_journal = -> { suppress_io { Journal.from_string(chart_of_accounts, data) } }
+      create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eq(-90.0)
       end
@@ -147,7 +156,7 @@ module RockBooks
 
     it 'raises the correct positive error when an unbalanced transaction is specified in credit journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n@debit_or_credit: credit\n01  100.00  ship.exp  10.00\n"
-      create_bad_journal = -> { suppress_io { Journal.from_string(chart_of_accounts, data) } }
+      create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eq(90.0)
       end
@@ -156,34 +165,38 @@ module RockBooks
 
     it 'inherits the debit/credit state of the main account when not specified in the journal' do
       data = "@account_code: ck.hsbc\n2018-05-01  100.00  ship.exp  100.00\n"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.debit_or_credit).to eq(:debit)
     end
 
     it 'extracts Receipt: lines and raises on orphan description lines' do
       data = "@account_code: ck.hsbc\n@short_name: ck\n2018-05-01 10.00 supplies\nReceipt: 05/staples.pdf\n"
-      journal = Journal.from_string(chart_of_accounts, data)
+      journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.receipts).to eq(['05/staples.pdf'])
 
-      expect { suppress_io { Journal.from_string(chart_of_accounts, "orphan description\n") } }
+      expect { suppress_io { described_class.from_string(chart_of_accounts, "orphan description\n") } }
         .to raise_error(RockBooks::Error, /Entry for this description cannot be found/)
     end
 
     it 'supports entries_in_documents, acct_amounts_in_documents with filters, to_s, and ==' do
-      j1 = Journal.from_string(chart_of_accounts, "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n")
-      j2 = Journal.from_string(chart_of_accounts, "@account_code: ck.hsbc\n@short_name: ck2\n2018-05-01 10.00 ship.exp\n")
-      j1_dup = Journal.from_string(chart_of_accounts, "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n")
+      j1 = described_class.from_string(chart_of_accounts,
+        "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n")
+      j2 = described_class.from_string(chart_of_accounts,
+        "@account_code: ck.hsbc\n@short_name: ck2\n2018-05-01 10.00 ship.exp\n")
+      j1_dup = described_class.from_string(chart_of_accounts,
+        "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n")
 
       expect(j1 == j1_dup).to be true
       expect(j1.to_s).to include('ck.hsbc')
 
-      all_entries = Journal.entries_in_documents([j1, j2])
+      all_entries = described_class.entries_in_documents([j1, j2])
       expect(all_entries.map(&:doc_short_name)).to eq(%w[ck2 ck1])
 
-      filtered_entries = Journal.entries_in_documents([j1, j2], ->(e) { e.doc_short_name == 'ck1' })
+      filtered_entries = described_class.entries_in_documents([j1, j2], ->(e) { e.doc_short_name == 'ck1' })
       expect(filtered_entries.size).to eq(1)
 
-      filtered_amounts = Journal.acct_amounts_in_documents([j1, j2], nil, AcctAmountFilters.account_code('supplies'))
+      filtered_amounts = described_class.acct_amounts_in_documents([j1, j2], nil,
+        AcctAmountFilters.account_code('supplies'))
       expect(filtered_amounts.map(&:code)).to eq(['supplies'])
       expect(filtered_amounts.map(&:amount)).to eq([20.0])
     end

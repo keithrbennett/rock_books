@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'stringio'
 require_relative '../types/account'
 require_relative '../types/account_type'
@@ -5,66 +7,57 @@ require_relative '../errors/error'
 require_relative '../errors/date_range_error'
 
 module RockBooks
-class ChartOfAccounts
-
-  REQUIRED_FIELDS = %i(doc_type  title  accounts  entity  start_date  end_date)
-  REQUIRED_FIELDS.each { |field| attr_reader(field) }
-
-
-  def self.from_file(filespec)
-    self.new(File.readlines(filespec).map(&:chomp), filespec)
-  end
+  class ChartOfAccounts
+    REQUIRED_FIELDS = %i[doc_type title accounts entity start_date end_date].freeze
+    REQUIRED_FIELDS.each { |field| attr_reader(field) }
 
 
-  def self.from_string(string)
-    self.new(string.split("\n"))
-  end
-
-
-  def initialize(input_lines, filespec = nil)
-    @filespec = filespec
-    @accounts = []
-    parse_lines(input_lines)
-    # TODO: Add validation for required fields.
-    check_for_missing_fields
-  end
-
-
-  def check_for_missing_fields
-    missing_fields = REQUIRED_FIELDS.select do |field|
-      instance_variable_get("@#{field}").nil?
+    def self.from_file(filespec)
+      new(File.readlines(filespec).map(&:chomp), filespec)
     end
 
-    unless missing_fields.empty?
-      raise Error.new("Chart of accounts lacks required fields: #{missing_fields.join(', ')}")
+    def self.from_string(string)
+      new(string.split("\n"))
     end
-  end
 
+    def initialize(input_lines, filespec = nil)
+      @filespec = filespec
+      @accounts = []
+      parse_lines(input_lines)
+      # TODO: Add validation for required fields.
+      check_for_missing_fields
+    end
 
-  def parse_lines(input_lines)
-    input_lines.each_with_index do |line, line_num|
-      begin
+    def check_for_missing_fields
+      missing_fields = REQUIRED_FIELDS.select do |field|
+        instance_variable_get("@#{field}").nil?
+      end
+
+      unless missing_fields.empty?
+        raise Error, "Chart of accounts lacks required fields: #{missing_fields.join(', ')}"
+      end
+    end
+
+    def parse_lines(input_lines)
+      input_lines.each_with_index do |line, line_num|
         parse_line(line)
-      rescue => e
+      rescue
         file_message_fragment = (@filespec ? " in file '#{@filespec}'" : '')
         puts "Error parsing chart of accounts#{file_message_fragment}. Bad line is line ##{line_num}, text is:\n#{line}\n\n"
         raise
       end
     end
-  end
 
+    def parse_date(date_string)
+      # TODO: Add better handling for this error.
+      # begin
+      Date.iso8601(date_string)
+      # rescue ArgumentError
+      #  ..
+      # end
+    end
 
-  def parse_date(date_string)
-    # TODO: Add better handling for this error.
-    # begin
-      date = Date.iso8601(date_string)
-    # rescue ArgumentError
-    #  ..
-    # end
-  end
-
-  def parse_line(line)
-    begin
+    def parse_line(line)
       case line.strip
       when /^@doc_type:/
         @doc_type = line.split('@doc_type:').last.strip
@@ -98,85 +91,72 @@ class ChartOfAccounts
       end
     end
 
-  end
-
-
-  def accounts_of_type(type)
-    accounts.select { |account| account.type == type }
-  end
-
-
-  def account_codes_of_type(type)
-    accounts_of_type(type).map(&:code)
-  end
-
-
-  def include?(candidate_code)
-    accounts.any? { |account| account.code == candidate_code }
-  end
-
-
-  def included_in_period?(date)
-    (start_date..end_date).include?(date)
-  end
-
-
-  def report_string
-    result = StringIO.new
-
-    if title
-      result << title << "\n\n"
+    def accounts_of_type(type)
+      accounts.select { |account| account.type == type }
     end
 
-    code_width = @accounts.inject(0) { |width, a| width = [width, a.code.length].max }
-    format_string = "%-#{code_width}s  %-10.10s  %s\n"
-    accounts.each { |a| result << sprintf(format_string, a.code, a.type.to_s, a.name) }
+    def account_codes_of_type(type)
+      accounts_of_type(type).map(&:code)
+    end
 
-    result.string
-  end
+    def include?(candidate_code)
+      accounts.any? { |account| account.code == candidate_code }
+    end
 
+    def included_in_period?(date)
+      (start_date..end_date).include?(date)
+    end
 
-  def account_for_code(code)
-    accounts.detect { |a| a.code == code }
-  end
+    def report_string
+      result = StringIO.new
 
+      if title
+        result << title << "\n\n"
+      end
 
-  def type_for_code(code)
-    found = account_for_code(code)
-    found ? found.type : nil
-  end
+      code_width = @accounts.inject(0) { |width, a| [width, a.code.length].max }
+      format_string = "%-#{code_width}s  %-10.10s  %s\n"
+      accounts.each { |a| result << format(format_string, a.code, a.type.to_s, a.name) }
 
+      result.string
+    end
 
-  def name_for_code(code)
-    found = account_for_code(code)
-    found ? found.name : nil
-  end
+    def account_for_code(code)
+      accounts.detect { |a| a.code == code }
+    end
 
+    def type_for_code(code)
+      found = account_for_code(code)
+      found&.type
+    end
 
-  def max_account_code_length
-    @max_account_code_length ||= accounts.map { |a| a.code.length }.max
-  end
+    def name_for_code(code)
+      found = account_for_code(code)
+      found&.name
+    end
 
+    def max_account_code_length
+      @max_account_code_length ||= accounts.map { |a| a.code.length }.max
+    end
 
-  def debit_or_credit_for_code(code)
-    type = type_for_code(code)
-    if %i(asset  expense).include?(type)
-      :debit
-    elsif %i(liability  equity  income).include?(type)
-      :credit
-    else
-      raise "Unexpected type #{type} for code #{code}."
+    def debit_or_credit_for_code(code)
+      type = type_for_code(code)
+      if %i[asset expense].include?(type)
+        :debit
+      elsif %i[liability equity income].include?(type)
+        :credit
+      else
+        raise "Unexpected type #{type} for code #{code}."
+      end
+    end
+
+    def ==(other)
+      doc_type == other.doc_type &&
+        title      == other.title      &&
+        accounts   == other.accounts   &&
+        entity     == other.entity     &&
+        start_date == other.start_date &&
+        end_date   == other.end_date
     end
   end
-
-
-  def ==(other)
-    doc_type   == other.doc_type   && \
-    title      == other.title      && \
-    accounts   == other.accounts   && \
-    entity     == other.entity     && \
-    start_date == other.start_date && \
-    end_date   == other.end_date
-  end
-end
 end

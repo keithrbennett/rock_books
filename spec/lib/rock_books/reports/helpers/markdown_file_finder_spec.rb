@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'tmpdir'
 require 'fileutils'
@@ -35,7 +37,7 @@ RSpec.describe RockBooks::MarkdownFileFinder do
         expect(found.map(&:relative_path)).to eq([
           'a_readme.md',
           'worksheets/q1/budget.md',
-          'z_notes.md'
+          'z_notes.md',
         ])
 
         nested = found[1]

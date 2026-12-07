@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'tmpdir'
 require 'ostruct'
@@ -5,18 +7,20 @@ require_relative '../../../../lib/rock_books/cmd_line/main'
 require_relative '../../../../lib/rock_books/cmd_line/command_line_interface'
 
 RSpec.describe RockBooks::CommandLineInterface do
-  let(:sample_input_dir)   { File.expand_path('../../../../../sample_data/minimal/rockbooks-inputs', __FILE__) }
-  let(:sample_receipt_dir) { File.expand_path('../../../../../sample_data/minimal/receipts', __FILE__) }
+  let(:sample_input_dir)   do
+    File.expand_path('../../../../sample_data/minimal/rockbooks-inputs', __dir__)
+  end
+  let(:sample_receipt_dir) { File.expand_path('../../../../sample_data/minimal/receipts', __dir__) }
 
   def build_options(output_dir:, input_dir: sample_input_dir, receipt_dir: sample_receipt_dir,
-                    do_receipts: true, interactive_mode: false, suppress_validation: false)
+    do_receipts: true, interactive_mode: false, suppress_validation: false)
     OpenStruct.new(
-      input_dir: input_dir,
-      output_dir: output_dir,
-      receipt_dir: receipt_dir,
-      extra_output_line: true,
-      do_receipts: do_receipts,
-      interactive_mode: interactive_mode,
+      input_dir:                        input_dir,
+      output_dir:                       output_dir,
+      receipt_dir:                      receipt_dir,
+      extra_output_line:                true,
+      do_receipts:                      do_receipts,
+      interactive_mode:                 interactive_mode,
       suppress_command_line_validation: suppress_validation
     )
   end
@@ -24,8 +28,11 @@ RSpec.describe RockBooks::CommandLineInterface do
   describe 'validation and command lookup' do
     it 'raises RockBooks::Error when input_dir or receipt_dir does not exist' do
       Dir.mktmpdir do |out_dir|
-        opts = build_options(output_dir: out_dir, input_dir: '/no/such/input', receipt_dir: '/no/such/receipts')
-        expect { described_class.new(opts) }.to raise_error(RockBooks::Error, /Input directory.*does not exist/)
+        opts = build_options(output_dir: out_dir, input_dir: '/no/such/input',
+          receipt_dir: '/no/such/receipts')
+        expect do
+          described_class.new(opts)
+        end.to raise_error(RockBooks::Error, /Input directory.*does not exist/)
       end
     end
 
@@ -75,7 +82,8 @@ RSpec.describe RockBooks::CommandLineInterface do
 
     it 'raises on cmd_rep in non-interactive mode and cmd_rec when receipts disabled' do
       Dir.mktmpdir do |out_dir|
-        cli = described_class.new(build_options(output_dir: out_dir, do_receipts: false, interactive_mode: false))
+        cli = described_class.new(build_options(output_dir: out_dir, do_receipts: false,
+          interactive_mode: false))
 
         expect { cli.cmd_rep }.to raise_error(RockBooks::Error, /only available in shell mode/)
         expect { cli.cmd_rec(['a']) }.to raise_error(RockBooks::Error, /disabled with --no-receipts/)
@@ -118,7 +126,8 @@ RSpec.describe RockBooks::CommandLineInterface do
       original_env = ENV['ROCKBOOKS_OPTIONS']
       begin
         ENV['ROCKBOOKS_OPTIONS'] = '-e false'
-        ARGV.replace(['-i', sample_input_dir, '-o', sample_input_dir, '-r', sample_receipt_dir, '--no-receipts', '-s', '-v', '-h'])
+        ARGV.replace(['-i', sample_input_dir, '-o', sample_input_dir, '-r', sample_receipt_dir,
+          '--no-receipts', '-s', '-v', '-h'])
         opts = nil
         expect { opts = described_class.new.parse_command_line }.to output(/Run Options:/).to_stdout
 

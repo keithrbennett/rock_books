@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'ostruct'
 require_relative '../../../../../lib/rock_books/documents/book_set'
@@ -5,6 +7,8 @@ require_relative '../../../../../lib/rock_books/reports/data/bs_is_data'
 require_relative '../../../../../lib/rock_books/reports/report_context'
 
 RSpec.describe RockBooks::BsIsData do
+  subject(:bs_is) { described_class.new(context) }
+
   let(:chart) do
     RockBooks::ChartOfAccounts.from_string(<<~CHART)
       @doc_type: chart_of_accounts
@@ -50,7 +54,7 @@ RSpec.describe RockBooks::BsIsData do
   end
 
   let(:context) { RockBooks::ReportContext.new(book_set) }
-  subject(:bs_is) { described_class.new(context) }
+
 
   describe '#bal_sheet_data' do
     it 'computes asset, liability, and equity section totals with sign reversal and grand total' do

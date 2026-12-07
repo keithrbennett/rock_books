@@ -1,38 +1,40 @@
+# frozen_string_literal: true
+
 require_relative '../../types/acct_amount'
 
 module RockBooks
-class JournalData
+  class JournalData
+    attr_reader :journal, :context, :filter
 
-  attr_reader :journal, :context, :filter
+    def initialize(journal, report_context, filter = nil)
+      @journal = journal
+      @context = report_context
+      @filter = filter
+    end
 
-  def initialize(journal, report_context, filter = nil)
-    @journal = journal
-    @context = report_context
-    @filter = filter
+    def entries
+      return @entries if @entries
+
+      @entries = journal.entries
+      @entries = @entries.select { |entry| filter.(entry) } if filter
+      @entries
+    end
+
+    def fetch
+      totals = AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries))
+      {
+        code:              journal.account_code,
+        name:              journal.chart_of_accounts.name_for_code(journal.account_code),
+        title:             journal.title,
+        short_name:        journal.short_name,
+        debit_or_credit:   journal.debit_or_credit,
+        start_date:        context.chart_of_accounts.start_date,
+        end_date:          context.chart_of_accounts.end_date,
+        entries:           entries,
+        totals:            totals,
+        grand_total:       totals.values.sum.round(2),
+        max_acct_code_len: context.chart_of_accounts.max_account_code_length,
+      }
+    end
   end
-
-  def entries
-    return @entries if @entries
-    @entries = journal.entries
-    @entries = @entries.select { |entry| filter.(entry) } if filter
-    @entries
-  end
-
-  def fetch
-    totals = AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries))
-    {
-      code: journal.account_code,
-      name: journal.chart_of_accounts.name_for_code(journal.account_code),
-      title: journal.title,
-      short_name: journal.short_name,
-      debit_or_credit: journal.debit_or_credit,
-      start_date: context.chart_of_accounts.start_date,
-      end_date: context.chart_of_accounts.end_date,
-      entries: entries,
-      totals: totals,
-      grand_total: totals.values.sum.round(2),
-      max_acct_code_len: context.chart_of_accounts.max_account_code_length
-    }
-  end
-end
 end

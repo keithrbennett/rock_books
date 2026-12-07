@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'spec_helper'
 require 'tmpdir'
 require 'ostruct'
@@ -5,17 +7,19 @@ require_relative '../../../../lib/rock_books/helpers/book_set_loader'
 require_relative '../../../../lib/rock_books/reports/book_set_reporter'
 
 RSpec.describe RockBooks::BookSetReporter do
-  let(:sample_input_dir)   { File.expand_path('../../../../../sample_data/minimal/rockbooks-inputs', __FILE__) }
-  let(:sample_receipt_dir) { File.expand_path('../../../../../sample_data/minimal/receipts', __FILE__) }
+  let(:sample_input_dir)   do
+    File.expand_path('../../../../sample_data/minimal/rockbooks-inputs', __dir__)
+  end
+  let(:sample_receipt_dir) { File.expand_path('../../../../sample_data/minimal/receipts', __dir__) }
 
   it 'generates TXT, HTML, and PDF reports and index.html for sample_data/minimal' do
     Dir.mktmpdir do |output_dir|
       run_options = OpenStruct.new(
-        input_dir: sample_input_dir,
-        output_dir: output_dir,
-        receipt_dir: sample_receipt_dir,
+        input_dir:         sample_input_dir,
+        output_dir:        output_dir,
+        receipt_dir:       sample_receipt_dir,
         extra_output_line: true,
-        do_receipts: true
+        do_receipts:       true
       )
 
       book_set = RockBooks::BookSetLoader.load(run_options)
@@ -24,7 +28,8 @@ RSpec.describe RockBooks::BookSetReporter do
         reporter.generate
       end
 
-      %w[balance_sheet income_statement receipts all_txns_by_date all_txns_by_amount all_txns_by_acct].each do |name|
+      %w[balance_sheet income_statement receipts all_txns_by_date all_txns_by_amount
+        all_txns_by_acct].each do |name|
         expect(File.exist?(File.join(output_dir, 'txt', "#{name}.txt"))).to be true
         expect(File.exist?(File.join(output_dir, 'html', "#{name}.html"))).to be true
         pdf_path = File.join(output_dir, 'pdf', "#{name}.pdf")

@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 require 'erb'
 require 'fileutils'
 require 'kramdown'
@@ -19,17 +21,17 @@ module RockBooks
       lsquo: "\u2018",
       rsquo: "\u2019",
       ldquo: "\u201C",
-      rdquo: "\u201D"
+      rdquo: "\u201D",
     }.freeze
 
     TYPOGRAPHIC_SYMS = {
-      mdash: "\u2014",
-      ndash: "\u2013",
-      hellip: "\u2026",
-      laquo: "\u00AB",
-      raquo: "\u00BB",
+      mdash:       "\u2014",
+      ndash:       "\u2013",
+      hellip:      "\u2026",
+      laquo:       "\u00AB",
+      raquo:       "\u00BB",
       laquo_space: "\u00AB ",
-      raquo_space: " \u00BB"
+      raquo_space: " \u00BB",
     }.freeze
 
     KRAMDOWN_OPTIONS = { input: 'GFM', hard_wrap: false }.freeze
@@ -52,10 +54,10 @@ module RockBooks
           PdfRenderer.new(pdf).render(doc.root)
           pdf.number_pages(
             'Page <page> of <total>',
-            at: [pdf.bounds.right - 120, -24],
+            at:    [pdf.bounds.right - 120, -24],
             width: 120,
             align: :right,
-            size: 9,
+            size:  9,
             color: '666666'
           )
         end
@@ -90,7 +92,7 @@ module RockBooks
       tmp_path = "#{target_path}.tmp.#{Process.pid}.#{Thread.current.object_id}"
       yield(tmp_path)
       File.rename(tmp_path, target_path)
-    rescue StandardError
+    rescue
       File.delete(tmp_path) if tmp_path && File.exist?(tmp_path)
       raise
     end
@@ -131,9 +133,7 @@ module RockBooks
         end
       end
 
-      private
-
-      def with_fill_color(color)
+      private def with_fill_color(color)
         previous = @pdf.fill_color
         @pdf.fill_color(color)
         yield
@@ -141,7 +141,7 @@ module RockBooks
         @pdf.fill_color(previous)
       end
 
-      def with_stroke_color(color)
+      private def with_stroke_color(color)
         previous = @pdf.stroke_color
         @pdf.stroke_color(color)
         yield
@@ -149,7 +149,7 @@ module RockBooks
         @pdf.stroke_color(previous)
       end
 
-      def render_header(element)
+      private def render_header(element)
         level = element.options[:level] || 1
         size = HEADING_SIZES[level] || BODY_SIZE
 
@@ -161,7 +161,7 @@ module RockBooks
         @pdf.move_down(5)
       end
 
-      def render_paragraph(element)
+      private def render_paragraph(element)
         content = render_inline(element)
         return if content.strip.empty?
 
@@ -169,7 +169,7 @@ module RockBooks
         @pdf.move_down(8)
       end
 
-      def render_list(element, ordered:)
+      private def render_list(element, ordered:)
         number = element.options[:first_list_marker].to_i
         number = 1 if number < 1
         element.children.each do |item|
@@ -182,7 +182,7 @@ module RockBooks
         @pdf.move_down(4)
       end
 
-      def render_list_item(item, marker)
+      private def render_list_item(item, marker)
         children = item.children.reject { |c| c.type == :blank }
         return if children.empty?
 
@@ -199,7 +199,7 @@ module RockBooks
         end
       end
 
-      def render_codeblock(element)
+      private def render_codeblock(element)
         code = sanitize_for_pdf(element.value.to_s.chomp).gsub("\t", '    ')
         # Preserve leading indentation per line without turning interior spaces into NBSPs.
         preserved = code.gsub(/^ +/) { |spaces| "\u00A0" * spaces.length }
@@ -215,7 +215,7 @@ module RockBooks
         @pdf.move_down(8)
       end
 
-      def render_blockquote(element)
+      private def render_blockquote(element)
         @pdf.move_down(4)
         @pdf.indent(18) do
           @pdf.font(BODY_FONT, size: BODY_SIZE, style: :italic) do
@@ -227,7 +227,7 @@ module RockBooks
         @pdf.move_down(4)
       end
 
-      def render_hr
+      private def render_hr
         @pdf.start_new_page if @pdf.cursor < 24
         @pdf.move_down(6)
         with_stroke_color('999999') do
@@ -236,7 +236,7 @@ module RockBooks
         @pdf.move_down(10)
       end
 
-      def render_table(element)
+      private def render_table(element)
         @pdf.move_down(4)
         element.children.each do |section|
           is_header = (section.type == :thead)
@@ -258,7 +258,7 @@ module RockBooks
         @pdf.move_down(5)
       end
 
-      def render_footnotes
+      private def render_footnotes
         render_hr
         @pdf.font(BODY_FONT, size: 9) do
           @footnotes.each do |name, def_el|
@@ -281,7 +281,7 @@ module RockBooks
         end
       end
 
-      def render_fallback(element)
+      private def render_fallback(element)
         text = extract_plain_text(element).strip
         return if text.empty?
 
@@ -289,11 +289,11 @@ module RockBooks
         @pdf.move_down(8)
       end
 
-      def render_inline(element)
+      private def render_inline(element)
         element.children.map { |child| inline_node_to_prawn(child) }.join
       end
 
-      def inline_node_to_prawn(node)
+      private def inline_node_to_prawn(node)
         case node.type
         when :text
           escape_inline(node.value.to_s.gsub(/\r?\n/, ' '))
@@ -351,7 +351,7 @@ module RockBooks
         end
       end
 
-      def extract_plain_text(node)
+      private def extract_plain_text(node)
         return '' if %i[xml_comment comment eob].include?(node.type)
 
         if node.children.empty?
@@ -364,7 +364,7 @@ module RockBooks
         node.children.map { |c| extract_plain_text(c) }.reject(&:empty?).join(' ')
       end
 
-      def escape_inline(str)
+      private def escape_inline(str)
         sanitize_for_pdf(str)
           .gsub('&', '&amp;')
           .gsub('<', '&lt;')
@@ -372,10 +372,10 @@ module RockBooks
       end
 
       # Built-in PDF Type1 fonts (Helvetica/Courier) use Windows-1252 encoding.
-      def sanitize_for_pdf(str)
+      private def sanitize_for_pdf(str)
         str.unicode_normalize(:nfc)
-           .encode('Windows-1252', invalid: :replace, undef: :replace, replace: '?')
-           .encode('UTF-8')
+          .encode('Windows-1252', invalid: :replace, undef: :replace, replace: '?')
+          .encode('UTF-8')
       end
     end
   end
