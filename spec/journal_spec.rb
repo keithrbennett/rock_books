@@ -122,13 +122,13 @@ module RockBooks
     it %q{raises an error when an journal's main account code does not exist} do
       bad_account_code = '666'
       data = "@account_code: #{bad_account_code}\n2018-05-13 1.00  ship.exp"
-      expect { Journal.from_string(chart_of_accounts, data) }.to raise_error(AccountNotFoundError)
+      expect { suppress_io { Journal.from_string(chart_of_accounts, data) } }.to raise_error(AccountNotFoundError)
     end
 
     it %q{raises an error when an entry's account code does not exist} do
       bad_account_code = '666'
       data = "@account_code: ck.hsbc\n2018-05-13 1.00  #{bad_account_code}"
-      expect { Journal.from_string(chart_of_accounts, data) }.to raise_error(AccountNotFoundError)
+      expect { suppress_io { Journal.from_string(chart_of_accounts, data) } }.to raise_error(AccountNotFoundError)
     end
 
     it 'returns the correct transaction total of zero' do
@@ -139,7 +139,7 @@ module RockBooks
 
     it 'raises the correct negative error when an unbalanced transaction is specified in debit journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n@debit_or_credit: debit\n01  100.00  ship.exp  10.00\n"
-      create_bad_journal = -> { Journal.from_string(chart_of_accounts, data) }
+      create_bad_journal = -> { suppress_io { Journal.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eq(-90.0)
       end
@@ -147,7 +147,7 @@ module RockBooks
 
     it 'raises the correct positive error when an unbalanced transaction is specified in credit journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n@debit_or_credit: credit\n01  100.00  ship.exp  10.00\n"
-      create_bad_journal = -> { Journal.from_string(chart_of_accounts, data) }
+      create_bad_journal = -> { suppress_io { Journal.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eq(90.0)
       end
@@ -158,6 +158,34 @@ module RockBooks
       data = "@account_code: ck.hsbc\n2018-05-01  100.00  ship.exp  100.00\n"
       journal = Journal.from_string(chart_of_accounts, data)
       expect(journal.debit_or_credit).to eq(:debit)
+    end
+
+    it 'extracts Receipt: lines and raises on orphan description lines' do
+      data = "@account_code: ck.hsbc\n@short_name: ck\n2018-05-01 10.00 supplies\nReceipt: 05/staples.pdf\n"
+      journal = Journal.from_string(chart_of_accounts, data)
+      expect(journal.entries.first.receipts).to eq(['05/staples.pdf'])
+
+      expect { suppress_io { Journal.from_string(chart_of_accounts, "orphan description\n") } }
+        .to raise_error(RockBooks::Error, /Entry for this description cannot be found/)
+    end
+
+    it 'supports entries_in_documents, acct_amounts_in_documents with filters, to_s, and ==' do
+      j1 = Journal.from_string(chart_of_accounts, "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n")
+      j2 = Journal.from_string(chart_of_accounts, "@account_code: ck.hsbc\n@short_name: ck2\n2018-05-01 10.00 ship.exp\n")
+      j1_dup = Journal.from_string(chart_of_accounts, "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n")
+
+      expect(j1 == j1_dup).to be true
+      expect(j1.to_s).to include('ck.hsbc')
+
+      all_entries = Journal.entries_in_documents([j1, j2])
+      expect(all_entries.map(&:doc_short_name)).to eq(%w[ck2 ck1])
+
+      filtered_entries = Journal.entries_in_documents([j1, j2], ->(e) { e.doc_short_name == 'ck1' })
+      expect(filtered_entries.size).to eq(1)
+
+      filtered_amounts = Journal.acct_amounts_in_documents([j1, j2], nil, AcctAmountFilters.account_code('supplies'))
+      expect(filtered_amounts.map(&:code)).to eq(['supplies'])
+      expect(filtered_amounts.map(&:amount)).to eq([20.0])
     end
   end
 end

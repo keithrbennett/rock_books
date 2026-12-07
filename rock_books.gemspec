@@ -34,6 +34,7 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'kramdown-parser-gfm', '~> 1.1'
   spec.add_dependency 'matrix', '>= 0.4.0', '< 1'
   spec.add_dependency 'os', '> 1.0.0', '< 2'
+  spec.add_dependency 'ostruct', '>= 0.6'
   spec.add_dependency 'pry', '>= 0.14.2', '< 2'
   spec.add_dependency 'prawn', '>= 2.4.0', '< 3'
   spec.add_dependency 'tty-progressbar', '0.18.2', '< 2'

@@ -1,8 +1,11 @@
 require "bundler/setup"
 require 'simplecov'
-SimpleCov.start
+SimpleCov.start do
+  cover 'lib/**/*.rb'
+end
 
 require_relative '../lib/rock_books'
+require_relative 'support/io_helpers'
 
 
 RSpec.configure do |config|
@@ -15,4 +18,6 @@ RSpec.configure do |config|
   config.expect_with :rspec do |c|
     c.syntax = :expect
   end
+
+  config.include TestIOHelpers
 end

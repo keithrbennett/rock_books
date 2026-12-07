@@ -75,5 +75,49 @@ RSpec.describe RockBooks::ChartOfAccounts do
     expect(sample_chart.include?('aaa')).to eq(false)
   end
 
+  it 'validates required fields, account code format, and debit/credit polarity for all account types' do
+    expect { ChartOfAccounts.from_string("@title: Missing Fields\n") }
+      .to raise_error(RockBooks::Error, /lacks required fields/)
+
+    expect { suppress_io { ChartOfAccounts.from_string("#{sample_text}bad Z Invalid Type\n") } }
+      .to raise_error(RockBooks::Error, /Account type of Z not valid/)
+
+    expect { Account.new('bad code1', :asset, 'Invalid Space') }.to raise_error(/may only contain/)
+    expect(AccountType.symbol_to_type(:liability)).to eq(AccountType::LIABILITY)
+
+    full_chart = ChartOfAccounts.from_string(<<~CHART)
+      @title: Full
+      @doc_type: chart_of_accounts
+      @entity: Test
+      @start_date: 2019-01-01
+      @end_date: 2019-12-31
+      a1 A Cash
+      l1 L Loan
+      o1 O Equity
+      i1 I Sales
+      e1 E Rent
+    CHART
+
+    expect(full_chart.debit_or_credit_for_code('a1')).to eq(:debit)
+    expect(full_chart.debit_or_credit_for_code('e1')).to eq(:debit)
+    expect(full_chart.debit_or_credit_for_code('l1')).to eq(:credit)
+    expect(full_chart.debit_or_credit_for_code('o1')).to eq(:credit)
+    expect(full_chart.debit_or_credit_for_code('i1')).to eq(:credit)
+    expect { full_chart.debit_or_credit_for_code('missing') }.to raise_error(/Unexpected type/)
+    expect(full_chart.account_codes_of_type(:asset)).to eq(['a1'])
+    expect(full_chart == ChartOfAccounts.from_string(<<~CHART)).to be true
+      @title: Full
+      @doc_type: chart_of_accounts
+      @entity: Test
+      @start_date: 2019-01-01
+      @end_date: 2019-12-31
+      a1 A Cash
+      l1 L Loan
+      o1 O Equity
+      i1 I Sales
+      e1 E Rent
+    CHART
+  end
+
 end
 end

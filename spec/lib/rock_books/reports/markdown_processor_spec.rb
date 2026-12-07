@@ -194,5 +194,25 @@ RSpec.describe RockBooks::MarkdownProcessor do
         expect(extracted).to include('wrapped code')
       end
     end
+
+    it 'renders image placeholders and explicit line breaks and cleans up temp files on error' do
+      md = "Line one  \nLine two with ![Receipt Photo](img.png)"
+
+      Dir.mktmpdir do |dir|
+        pdf_path = File.join(dir, 'img_br.pdf')
+        described_class.render_pdf(pdf_path, md)
+
+        extracted = extract_pdf_text(pdf_path)
+        expect(extracted).to include('[Image: Receipt Photo]')
+        expect(extracted).to include('Line one')
+        expect(extracted).to include('Line two')
+
+        # Target is a directory -> rename fails, temp file must be cleaned up
+        dir_target = File.join(dir, 'as_dir.pdf')
+        FileUtils.mkdir_p(dir_target)
+        expect { described_class.render_pdf(dir_target, '# Test') }.to raise_error(SystemCallError)
+        expect(Dir.glob(File.join(dir, '*.tmp.*'))).to be_empty
+      end
+    end
   end
 end

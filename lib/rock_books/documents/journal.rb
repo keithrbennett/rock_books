@@ -7,7 +7,6 @@ require_relative '../types/acct_amount'
 require_relative '../types/journal_entry_context'
 require_relative 'journal_entry'
 require_relative 'journal_entry_builder'
-require_relative '../reports/helpers/text_report_helper'
 
 module RockBooks
 
@@ -53,14 +52,12 @@ class Journal
     end.flatten
 
     if acct_amounts_filter
-      acct_amounts = AcctAmount.filter(acct_amounts, filter)
+      acct_amounts = AcctAmount.filter(acct_amounts, acct_amounts_filter)
     end
 
     acct_amounts
   end
 
-
-  class Entry < Struct.new(:date, :amount, :acct_amounts, :description); end
 
   attr_reader :short_name, :account_code, :chart_of_accounts, :date_prefix, :debit_or_credit, :doc_type, :title, :entries
 

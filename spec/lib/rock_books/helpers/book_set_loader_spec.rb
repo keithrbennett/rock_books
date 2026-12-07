@@ -1,0 +1,73 @@
+require 'spec_helper'
+require 'tmpdir'
+require 'fileutils'
+require 'ostruct'
+require_relative '../../../../lib/rock_books/helpers/book_set_loader'
+
+RSpec.describe RockBooks::BookSetLoader do
+  let(:sample_input_dir)   { File.expand_path('../../../../../sample_data/minimal/rockbooks-inputs', __FILE__) }
+  let(:sample_receipt_dir) { File.expand_path('../../../../../sample_data/minimal/receipts', __FILE__) }
+
+  def build_run_options(input_dir:, output_dir:, receipt_dir: sample_receipt_dir)
+    OpenStruct.new(
+      input_dir: input_dir,
+      output_dir: output_dir,
+      receipt_dir: receipt_dir,
+      extra_output_line: true,
+      do_receipts: true
+    )
+  end
+
+  it 'loads a valid book set and supports BookSet queries and all_reports' do
+    Dir.mktmpdir do |out_dir|
+      opts = build_run_options(input_dir: sample_input_dir, output_dir: out_dir)
+      book_set = described_class.load(opts)
+
+      expect(book_set).to be_a(RockBooks::BookSet)
+      expect(book_set.chart_of_accounts.entity).to eq('XYZ Consulting, Inc.')
+      expect(book_set.jnames).to contain_exactly('ck.hsbc.disb', 'general', 'hsbc_visa')
+      expect(book_set.all_entries).not_to be_empty
+      expect(book_set.all_acct_amounts).not_to be_empty
+      expect(book_set.extra_output_line).to be true
+
+      reports = book_set.all_reports
+      expect(reports.keys).to contain_exactly(:bs_is, :journals, :txn_reports, :single_accounts, :receipts)
+    end
+  end
+
+  it 'raises RockBooks::Error when chart of accounts is missing' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'j.txt'), "@doc_type: journal\n")
+      opts = build_run_options(input_dir: dir, output_dir: dir)
+
+      expect { described_class.load(opts) }.to raise_error(RockBooks::Error, /Chart of accounts file not found/)
+    end
+  end
+
+  it 'raises RockBooks::Error when more than one chart of accounts exists' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'c1.txt'), "@doc_type: chart_of_accounts\n")
+      File.write(File.join(dir, 'c2.txt'), "@doc_type: chart_of_accounts\n")
+      opts = build_run_options(input_dir: dir, output_dir: dir)
+
+      expect { described_class.load(opts) }.to raise_error(RockBooks::Error, /Expected only 1 chart of accounts/)
+    end
+  end
+
+  it 'raises RockBooks::Error (not NameError) when no journal files exist' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'chart.txt'), <<~CHART)
+        @doc_type: chart_of_accounts
+        @title: Test Chart
+        @entity: Test Corp
+        @start_date: 2020-01-01
+        @end_date: 2020-12-31
+        ck A Checking
+      CHART
+      File.write(File.join(dir, 'unrelated.txt'), "no doc type header\n")
+      opts = build_run_options(input_dir: dir, output_dir: dir)
+
+      expect { described_class.load(opts) }.to raise_error(RockBooks::Error, /No journal files found in directory/)
+    end
+  end
+end

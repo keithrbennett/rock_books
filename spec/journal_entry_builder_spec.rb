@@ -61,10 +61,27 @@ module RockBooks
     end
 
 
-    it 'raises a DateRangeError when the date is out of range' do
+    it 'raises a DateRangeError with a clear message when the date is out of range' do
       bad_date = Samples.chart_of_accounts.start_date - 1
       builder = create_journal_entry_builder.("#{bad_date}  7.89  701  7.89  702")
-      expect { builder.build }.to raise_error(DateRangeError)
+      expect { builder.build }.to raise_error(DateRangeError) do |err|
+        expect(err.to_s).to include('is not within this data set')
+      end
+    end
+
+    it 'raises clear errors for missing @account_code, bad float, and bad date format' do
+      no_acct_journal = Journal.from_string(Samples.chart_of_accounts, "@short_name: noacct\n")
+      no_acct_builder = JournalEntryBuilder.new(JournalEntryContext.new(no_acct_journal, 1, "#{TEST_DATE} 5.00 701"))
+      expect { no_acct_builder.build }.to raise_error(RockBooks::Error, /@account_code/)
+
+      bad_float_builder = create_journal_entry_builder.("#{TEST_DATE}  not_a_num  701")
+      expect { bad_float_builder.build }.to raise_error(RockBooks::Error, /Float conversion/)
+
+      bad_date_len_builder = create_journal_entry_builder.("2018-5-1  5.00  701")
+      expect { bad_date_len_builder.build }.to raise_error(RockBooks::Error, /YYYY-MM-DD/)
+
+      bad_date_val_builder = create_journal_entry_builder.("2018-99-99  5.00  701")
+      expect { bad_date_val_builder.build }.to raise_error(RockBooks::Error, /YYYY-MM-DD/)
     end
   end
 

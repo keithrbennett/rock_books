@@ -28,10 +28,5 @@ module RockBooks
         grand_total: totals.values.sum.round(2)
       }
     end
-
-    private def fetch_totals(filter)
-      acct_amounts = Journal.acct_amounts_in_documents(context.journals, filter)
-      AcctAmount.aggregate_amounts_by_account(acct_amounts)
-    end
   end
 end

@@ -30,6 +30,27 @@ RSpec.describe RockBooks::JournalEntry do
     expect(journal_entry.total_amount).to eq(1.00)
     expect(journal_entry.balanced?).to eq(false)
   end
+
+  it 'supports entry queries, totals, and sorting by amount and date' do
+    d1 = Date.iso8601('2018-05-10')
+    d2 = Date.iso8601('2018-05-05')
+    e1 = JournalEntry.new(d1, [AcctAmount.new(d1, 'ck', -50.0), AcctAmount.new(d1, 'rent', 50.0)], 'ck')
+    e2 = JournalEntry.new(d2, [AcctAmount.new(d2, 'ck', -200.0), AcctAmount.new(d2, 'supplies', 200.0)], 'ck')
+    entries = [e1, e2]
+
+    expect(JournalEntry.entries_acct_amounts(entries).size).to eq(4)
+    expect(JournalEntry.entries_containing_account_code(entries, 'rent')).to eq([e1])
+    expect(JournalEntry.total_for_code(entries, 'ck')).to eq(-250.0)
+    expect(e1.total_absolute_value).to eq(50.0)
+    expect(e1.contains_account?('rent')).to be true
+    expect(e1.contains_account?('supplies')).to be false
+
+    JournalEntry.sort_entries_by_amount_descending!(entries)
+    expect(entries).to eq([e2, e1])
+
+    JournalEntry.sort_entries_by_date!(entries)
+    expect(entries).to eq([e2, e1])
+  end
 end
 
 end

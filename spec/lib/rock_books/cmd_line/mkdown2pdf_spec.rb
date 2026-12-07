@@ -275,4 +275,22 @@ RSpec.describe RockBooks::Mkdown2Pdf do
     expect(run_cli('--version')).to eq(0)
     expect(stdout.string).to include('mkdown2pdf')
   end
+
+  it 'handles explicit --pdf, empty directories, and HTML render failure under --both' do
+    Dir.mktmpdir do |dir|
+      empty_dir = File.join(dir, 'empty')
+      FileUtils.mkdir_p(empty_dir)
+      expect(run_cli('--pdf', empty_dir)).to eq(0)
+      expect(stdout.string).to include('No Markdown (.md) files found.')
+
+      md_path = File.join(dir, 'doc.md')
+      File.write(md_path, "# Doc\n")
+      FileUtils.mkdir_p(File.join(dir, 'doc.html'))
+
+      stderr.reopen('')
+      expect(run_cli('--both', md_path)).to eq(1)
+      expect(stderr.string).to include("Error (HTML): #{md_path}:")
+      expect(File.exist?(File.join(dir, 'doc.pdf'))).to be true
+    end
+  end
 end

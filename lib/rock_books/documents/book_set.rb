@@ -45,7 +45,7 @@ module RockBooks
 
 
     def all_reports(filter = nil)
-      BookSetReporter.new(self, nil, filter).get_all_report_data
+      BookSetReporter.new(self, filter).get_all_report_data
     end
   end
 end

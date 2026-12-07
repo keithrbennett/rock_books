@@ -28,7 +28,7 @@ module RockBooks
     end
 
 
-    def validate_journal_file_count(journal_files)
+    def validate_journal_file_count(journal_files, directory)
       if journal_files.size == 0
         raise Error.new("No journal files found in directory #{directory}. " +
                             "A journal file must contain the line '@doc_type: journal'")
@@ -52,7 +52,7 @@ module RockBooks
       validate_chart_account_count(chart_of_account_files)
 
       journal_files = select_files_of_type(files_with_types, /journal/) # include 'journal' and 'general_journal'
-      validate_journal_file_count(journal_files)
+      validate_journal_file_count(journal_files, run_options.input_dir)
 
       chart_of_accounts = ChartOfAccounts.from_file(chart_of_account_files.first)
       journals = journal_files.map { |filespec| Journal.from_file(chart_of_accounts, filespec) }
