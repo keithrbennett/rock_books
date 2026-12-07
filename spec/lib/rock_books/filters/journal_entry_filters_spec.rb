@@ -52,11 +52,11 @@ RSpec.describe RockBooks::JournalEntryFilters do
   end
 
   it 'combines filters with all, any, and none' do
-    f_2020 = described_class.year(2020)
+    filter2020 = described_class.year(2020)
     f_supplies = described_class.account_code('supplies')
 
-    expect(described_class.filter(entries, described_class.all(f_2020, f_supplies))).to eq([e1])
-    expect(described_class.filter(entries, described_class.any(f_2020, f_supplies))).to eq([e1, e2, e3])
-    expect(described_class.filter(entries, described_class.none(f_2020))).to eq([e3])
+    expect(described_class.filter(entries, described_class.all(filter2020, f_supplies))).to eq([e1])
+    expect(described_class.filter(entries, described_class.any(filter2020, f_supplies))).to eq([e1, e2, e3])
+    expect(described_class.filter(entries, described_class.none(filter2020))).to eq([e3])
   end
 end

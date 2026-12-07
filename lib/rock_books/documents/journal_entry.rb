@@ -4,7 +4,7 @@ require_relative '../types/acct_amount'
 require_relative '../filters/acct_amount_filters'
 
 module RockBooks
-  class JournalEntry < Struct.new(:date, :acct_amounts, :doc_short_name, :description, :receipts)
+  JournalEntry = Struct.new(:date, :acct_amounts, :doc_short_name, :description, :receipts) do
     def initialize(date, acct_amounts = [], doc_short_name = nil, description = +'', receipts = [])
       super
     end

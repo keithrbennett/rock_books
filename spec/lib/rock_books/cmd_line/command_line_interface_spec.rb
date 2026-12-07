@@ -90,7 +90,7 @@ RSpec.describe RockBooks::CommandLineInterface do
       end
     end
 
-    it 'dispatches CLI commands, handles unknown commands, reload, non-interactive receipts, and post_process' do
+    it 'dispatches CLI commands, handles unknown commands, reload, receipts, and post_process' do
       Dir.mktmpdir do |out_dir|
         cli = described_class.new(build_options(output_dir: out_dir, interactive_mode: false))
 

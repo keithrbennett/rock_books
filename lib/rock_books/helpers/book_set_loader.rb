@@ -7,9 +7,8 @@ module RockBooks
   module BookSetLoader
     # @return a hash whose keys are the filespecs and values are the document types
     module_function def get_files_with_types(directory)
-      files = Dir[File.join(directory, '*.txt')]
-      files.each_with_object({}) do |filespec, files_with_types|
-        files_with_types[filespec] = ParseHelper.find_document_type_in_file(filespec)
+      Dir[File.join(directory, '*.txt')].to_h do |filespec|
+        [filespec, ParseHelper.find_document_type_in_file(filespec)]
       end
     end
 
@@ -32,7 +31,13 @@ module RockBooks
     end
 
     module_function def select_files_of_type(files_with_types, target_doc_type_regex)
-      files_with_types.select { |_filespec, doc_type| target_doc_type_regex === doc_type }.keys
+      files_with_types.select do |_filespec, doc_type|
+        if target_doc_type_regex.is_a?(Regexp)
+          target_doc_type_regex.match?(doc_type)
+        else
+          target_doc_type_regex == doc_type
+        end
+      end.keys
     end
 
     # Uses all *.txt files in the specified directory; uses @doc_type to determine which
@@ -44,7 +49,8 @@ module RockBooks
       chart_of_account_files = select_files_of_type(files_with_types, 'chart_of_accounts')
       validate_chart_account_count(chart_of_account_files)
 
-      journal_files = select_files_of_type(files_with_types, /journal/) # include 'journal' and 'general_journal'
+      # include 'journal' and 'general_journal'
+      journal_files = select_files_of_type(files_with_types, /journal/)
       validate_journal_file_count(journal_files, run_options.input_dir)
 
       chart_of_accounts = ChartOfAccounts.from_file(chart_of_account_files.first)

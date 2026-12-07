@@ -62,7 +62,8 @@ module RockBooks
     end
 
     it 'can handle a final line without a line ending' do
-      expect(described_class.from_string(sample_text.chomp.chomp.chomp).name_for_code(sample_code)).to eq(sample_name)
+      chart = described_class.from_string(sample_text.chomp.chomp.chomp)
+      expect(chart.name_for_code(sample_code)).to eq(sample_name)
     end
 
     it 'correctly determines the account type of the account' do

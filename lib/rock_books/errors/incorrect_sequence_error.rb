@@ -15,7 +15,8 @@ module RockBooks
 
     def to_s
       ctx = journal_entry_context
-      "Incorrect token sequence in journal '#{ctx.journal.short_name}', line ##{ctx.linenum}: #{tokens.inspect}"
+      "Incorrect token sequence in journal '#{ctx.journal.short_name}', " \
+        "line ##{ctx.linenum}: #{tokens.inspect}"
     end
   end
 end

@@ -8,5 +8,9 @@ git_source(:github) { |repo_name| "https://github.com/#{repo_name}" }
 gemspec
 
 # Development dependencies
+gem 'bundler', '~> 4.0'
+gem 'rake', '> 13.0.6', '< 14'
+gem 'rspec', '>= 3.12.0', '< 4'
 gem 'rubocop', '~> 1.88.0', require: false
 gem 'rubocop-rspec', '~> 3.10.0', require: false
+gem 'simplecov'

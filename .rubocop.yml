@@ -1,6 +1,5 @@
 inherit_from:
   - .rubocop-shared.yml
-  - .rubocop_todo.yml
 
 AllCops:
   Exclude:
@@ -47,7 +46,14 @@ Style/FetchEnvVar:
 Style/FormatStringToken:
   Enabled: false
 
+Style/GlobalVars:
+  AllowedVariables:
+    - $filter
+
 Style/MultilineBlockChain:
+  Enabled: false
+
+Style/OpenStructUse:
   Enabled: false
 
 Style/ParallelAssignment:

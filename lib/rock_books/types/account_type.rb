@@ -3,7 +3,8 @@
 require_relative '../errors/error'
 
 module RockBooks
-  class AccountType < Struct.new(:symbol, :singular_name, :plural_name)
+  AccountType = Struct.new(:symbol, :singular_name, :plural_name)
+  class AccountType
     ASSET         = new(:asset,      'Asset',      'Assets')
     LIABILITY     = new(:liability,  'Liability',  'Liabilities')
     EQUITY        = new(:equity,     'Equity',     'Equity')

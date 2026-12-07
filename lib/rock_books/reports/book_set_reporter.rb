@@ -62,16 +62,17 @@ module RockBooks
       txn_report_count = 3
       single_account_count = chart_of_accounts.accounts.size
       receipt_report_count = 1
-      bal_sheet_income_statement + journal_count + txn_report_count + single_account_count + receipt_report_count
+      bal_sheet_income_statement + journal_count + txn_report_count +
+        single_account_count + receipt_report_count
     end
 
-    def get_all_report_data
+    def get_all_report_data # rubocop:disable Naming/AccessorMethodName
       reports = {}
 
       reports[:bs_is] = BsIsData.new(context)
 
-      reports[:journals] = journals.each_with_object({}) do |journal, journals|
-        journals[journal.short_name] = JournalData.new(journal, context, filter).fetch
+      reports[:journals] = journals.to_h do |journal|
+        [journal.short_name, JournalData.new(journal, context, filter).fetch]
       end
 
       reports[:txn_reports] = {
@@ -80,8 +81,8 @@ module RockBooks
         by_amount:  MultidocTxnReportData.new(context, :amount, filter).fetch,
       }
 
-      reports[:single_accounts] = chart_of_accounts.accounts.each_with_object({}) do |account, single_accts|
-        single_accts[account.code.to_sym] = TxOneAccountData.new(context, account.code).fetch
+      reports[:single_accounts] = chart_of_accounts.accounts.to_h do |account|
+        [account.code.to_sym, TxOneAccountData.new(context, account.code).fetch]
       end
 
       reports[:receipts] = ReceiptsReportData.new(book_set.all_entries, run_options.receipt_dir).fetch

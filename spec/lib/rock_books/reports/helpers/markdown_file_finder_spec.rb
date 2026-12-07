@@ -12,7 +12,7 @@ RSpec.describe RockBooks::MarkdownFileFinder do
       expect(described_class.find('/nonexistent/path/for/rock_books')).to eq([])
     end
 
-    it 'finds markdown files recursively sorted by relative path and excludes hidden/system/nested-output dirs' do
+    it 'finds markdown files recursively sorted by path and excludes hidden/system/nested-output dirs' do
       Dir.mktmpdir do |dir|
         File.write(File.join(dir, 'z_notes.md'), '# Z')
         File.write(File.join(dir, 'a_readme.md'), '# A')

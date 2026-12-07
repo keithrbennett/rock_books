@@ -68,32 +68,34 @@ module RockBooks
     end
 
     it 'can produce YAML which can then be parsed and entries contain the expected values' do
-      acct_code_1 = 'ck.hsbc'
-      acct_code_2 = 'loan.to.sh'
+      acct_code1 = 'ck.hsbc'
+      acct_code2 = 'loan.to.sh'
 
-      data = "@account_code: #{acct_code_1}\n2018-05-13 333.33  #{acct_code_2}"
+      data = "@account_code: #{acct_code1}\n2018-05-13 333.33  #{acct_code2}"
 
       journal = described_class.from_string(chart_of_accounts, data)
       parsed_journal = YAML.load(journal.to_yaml,
         permitted_classes: [RockBooks::JournalEntry, RockBooks::AcctAmount, Date, Symbol], aliases: true)
 
       parsed_journal_code = parsed_journal[:account_code]
-      expect(parsed_journal_code).to eq(acct_code_1)
+      expect(parsed_journal_code).to eq(acct_code1)
 
       parsed_second_code = parsed_journal[:entries].first.acct_amounts[1].code
-      expect(parsed_second_code).to eq(acct_code_2)
+      expect(parsed_second_code).to eq(acct_code2)
     end
 
     it 'can include a 1-line description' do
       description = 'Office Depot - Stapler, Shredder, Vacuum Cleaner'
-      data = "@account_code: ck.hsbc\n2018-05-13 14.79  supplies\n#{description}\n2018-05-14  32.11  ship.exp\n"
+      data = "@account_code: ck.hsbc\n2018-05-13 14.79  supplies\n" \
+        "#{description}\n2018-05-14  32.11  ship.exp\n"
       journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.description).to start_with(description)
     end
 
     it 'can include a 2-line description' do
       description = "Office Depot - Stapler, Shredder, Vacuum Cleaner,\nPrinter paper, pens"
-      data = "@account_code: ck.hsbc\n2018-05-13 14.79  ship.exp\n#{description}\n2018-05-14  32.11  supplies\n"
+      data = "@account_code: ck.hsbc\n2018-05-13 14.79  ship.exp\n" \
+        "#{description}\n2018-05-14  32.11  supplies\n"
       journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.description).to start_with(description)
     end
@@ -110,7 +112,7 @@ module RockBooks
     end
 
     it 'can produce totals by account' do
-      data = "@account_code: ck.hsbc\n2018-05-13 1.00  supplies\n2018-05-14  10.00  ship.exp\n" +
+      data = "@account_code: ck.hsbc\n2018-05-13 1.00  supplies\n2018-05-14  10.00  ship.exp\n" \
         "2018-05-14  20.00  misc.exp\n\n2018-05-14  100.00  misc.exp"
       journal = described_class.from_string(chart_of_accounts, data)
       totals = journal.totals_by_account
@@ -147,7 +149,8 @@ module RockBooks
     end
 
     it 'raises the correct negative error when an unbalanced transaction is specified in debit journal' do
-      data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n@debit_or_credit: debit\n01  100.00  ship.exp  10.00\n"
+      data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n" \
+        "@debit_or_credit: debit\n01  100.00  ship.exp  10.00\n"
       create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eq(-90.0)
@@ -155,7 +158,8 @@ module RockBooks
     end
 
     it 'raises the correct positive error when an unbalanced transaction is specified in credit journal' do
-      data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n@debit_or_credit: credit\n01  100.00  ship.exp  10.00\n"
+      data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n" \
+        "@debit_or_credit: credit\n01  100.00  ship.exp  10.00\n"
       create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eq(90.0)

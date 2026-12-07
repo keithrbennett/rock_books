@@ -46,7 +46,7 @@ module RockBooks
         return 1
       end
 
-      return 1 unless validate_output_dir
+      return 1 unless valid_output_dir?
 
       # Default to PDF if no format flag was provided.
       @options[:pdf] = true if !@options[:pdf] && !@options[:html]
@@ -59,7 +59,7 @@ module RockBooks
         return 0
       end
 
-      return 1 unless validate_targets(entries)
+      return 1 unless valid_targets?(entries)
 
       process_entries(entries) ? 0 : 1
     end
@@ -141,7 +141,7 @@ module RockBooks
       entries.uniq { |entry| canonical_path(entry.source_path) }
     end
 
-    private def validate_output_dir
+    private def valid_output_dir?
       out = @options[:output_dir]
       return true if out.nil?
 
@@ -172,12 +172,10 @@ module RockBooks
       File.join(base, *trailing)
     end
 
-    private def validate_targets(entries)
+    private def valid_targets?(entries)
       seen_targets = {}
       source_paths = entries.map(&:source_path)
-      canonical_sources = entries.each_with_object({}) do |entry, map|
-        map[canonical_path(entry.source_path)] = entry.source_path
-      end
+      canonical_sources = entries.to_h { |entry| [canonical_path(entry.source_path), entry.source_path] }
 
       selected_exts = []
       selected_exts << 'pdf' if @options[:pdf]
@@ -204,7 +202,8 @@ module RockBooks
           end
 
           if seen_targets.key?(canonical_target)
-            @stderr.puts "Error: Output collision for #{target_path} (from #{seen_targets[canonical_target]} and #{entry.source_path})"
+            @stderr.puts "Error: Output collision for #{target_path} " \
+              "(from #{seen_targets[canonical_target]} and #{entry.source_path})"
             return false
           end
 

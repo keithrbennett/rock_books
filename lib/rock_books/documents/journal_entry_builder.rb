@@ -8,7 +8,7 @@ require_relative 'chart_of_accounts'
 require_relative 'journal'
 
 module RockBooks
-  class JournalEntryBuilder < Struct.new(:journal_entry_context)
+  JournalEntryBuilder = Struct.new(:journal_entry_context) do
     def journal = journal_entry_context.journal
     def linenum = journal_entry_context.linenum
     def line = journal_entry_context.line
@@ -130,7 +130,8 @@ module RockBooks
       date_string = journal.date_prefix + tokens[0]
 
       raise_date_format_error = -> do
-        raise Error, "Date string was '#{date_string}' but should be a valid date in the form YYYY-MM-DD in " \
+        raise Error, "Date string was '#{date_string}' but should be a valid date in the form " \
+          'YYYY-MM-DD in ' \
             "journal '#{journal_entry_context[:journal].title}', line #{journal_entry_context[:linenum]}."
       end
 

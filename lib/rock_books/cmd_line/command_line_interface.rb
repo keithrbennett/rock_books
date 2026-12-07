@@ -19,7 +19,7 @@ module RockBooks
     attr_reader :interactive_mode, :run_options, :verbose_mode
 
 
-    class Command < Struct.new(:min_string, :max_string, :action); end
+    Command = Struct.new(:min_string, :max_string, :action)
 
 
     class BadCommandError < RuntimeError; end
@@ -150,7 +150,7 @@ When in interactive shell mode:
     # This small method exists solely to reduce the amount of pry's output
     # that is not needed here.
     def run_pry
-      binding.pry
+      binding.pry # rubocop:disable Lint/Debugger
 
       # the seemingly useless line below is needed to avoid pry's exiting
       # (see https://github.com/deivid-rodriguez/pry-byebug/issues/45)
@@ -163,8 +163,8 @@ When in interactive shell mode:
       begin
         require 'pry'
       rescue LoadError
-        message = "The 'pry' gem and/or one of its prerequisites, required for running the shell, was not found. " \
-          'Please `gem install pry` or, if necessary, `sudo gem install pry`.'
+        message = "The 'pry' gem and/or one of its prerequisites, required for running the shell, " \
+          'was not found. Please `gem install pry` or, if necessary, `sudo gem install pry`.'
         raise Error, message
       end
 
@@ -210,6 +210,10 @@ When in interactive shell mode:
           << 'If you intend for this to be a string literal, ' \
           << 'use quotes or %q{}/%Q{}.')
       end
+    end
+
+    def respond_to_missing?(method_name, include_private = false)
+      !find_command_action(method_name.to_s).nil? || super
     end
 
     # Processes the command (ARGV[0]) and any relevant options (ARGV[1..-1]).
@@ -326,12 +330,17 @@ When in interactive shell mode:
           run_options.interactive_mode ? unused : print_unused.()
 
         when 'x'
-          run_options.interactive_mode ? missing : print_missing.()
-          run_options.interactive_mode ? unused : print_unused.()
+          if run_options.interactive_mode
+            { missing: missing, unused: unused }
+          else
+            print_missing.()
+            print_unused.()
+          end
 
         else
           message = 'Invalid option for receipts. ' \
-            "Must be 'a' for all, 'm' for missing, 'e' for existing, 'u' for unused, or 'x' for errors (missing/unused)."
+            "Must be 'a' for all, 'm' for missing, 'e' for existing, 'u' for unused, " \
+            "or 'x' for errors (missing/unused)."
           if run_options.interactive_mode
             puts message
           else
@@ -350,7 +359,7 @@ When in interactive shell mode:
     end
 
     def commands
-      @commands_ ||= [
+      @commands ||= [
         Command.new('rec', 'receipts',          ->(*options)  { cmd_rec(options)  }),
         Command.new('rep', 'reports',           ->(*_options) { cmd_rep           }),
         Command.new('w',   'write_reports',     ->(*_options) { cmd_w             }),

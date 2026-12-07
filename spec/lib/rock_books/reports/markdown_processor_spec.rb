@@ -18,7 +18,8 @@ RSpec.describe RockBooks::MarkdownProcessor do
       rescue Zlib::Error
         stream
       end
-      decoded.scan(/\[(.*?)\]\s*TJ|\(((?:\\.|[^\\)])*)\)\s*Tj|<([0-9A-Fa-f]+)>\s*Tj/m) do |tj_array, tj_lit, tj_hex|
+      pattern = /\[(.*?)\]\s*TJ|\(((?:\\.|[^\\)])*)\)\s*Tj|<([0-9A-Fa-f]+)>\s*Tj/m
+      decoded.scan(pattern) do |tj_array, tj_lit, tj_hex|
         if tj_array
           parts = tj_array.scan(/\(((?:\\.|[^\\)])*)\)|<([0-9A-Fa-f]+)>/).map do |lit, hex|
             lit ? unescape_pdf_string(lit) : decode_pdf_hex(hex)

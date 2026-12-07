@@ -43,7 +43,8 @@ module RockBooks
         parse_line(line)
       rescue
         file_message_fragment = (@filespec ? " in file '#{@filespec}'" : '')
-        puts "Error parsing chart of accounts#{file_message_fragment}. Bad line is line ##{line_num}, text is:\n#{line}\n\n"
+        puts "Error parsing chart of accounts#{file_message_fragment}. " \
+          "Bad line is line ##{line_num}, text is:\n#{line}\n\n"
         raise
       end
     end

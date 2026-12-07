@@ -13,7 +13,8 @@ require 'erb'
 require 'open3'
 
 module RockBooks
-  class BookSet < Struct.new(:run_options, :chart_of_accounts, :journals)
+  BookSet = Struct.new(:run_options, :chart_of_accounts, :journals)
+  class BookSet
     FILTERS = JournalEntryFilters
 
 

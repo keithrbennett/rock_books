@@ -4,7 +4,8 @@ module ErbHelper
   def self.erb_template(erb_relative_filespec)
     erb_filespec = File.absolute_path(File.join(File.dirname(__FILE__), '..', 'templates',
       erb_relative_filespec))
-    eoutvar = "@outvar_#{erb_relative_filespec.split('.').first.split('/').last}" # dots will be evaulated by `eval`, must remove them
+    # dots will be evaluated by `eval`, must remove them
+    eoutvar = "@outvar_#{erb_relative_filespec.split('.').first.split('/').last}"
     ERB.new(File.read(erb_filespec), eoutvar: eoutvar, trim_mode: '-')
   end
 

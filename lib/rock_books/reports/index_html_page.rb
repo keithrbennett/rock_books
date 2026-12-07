@@ -21,7 +21,9 @@ module RockBooks
 
     def generate
       webized_generate_message_lines = template_presentation_context[:generated].split("\n")
-      presentation_context = template_presentation_context.merge({ generated: webized_generate_message_lines })
+      presentation_context = template_presentation_context.merge(
+        { generated: webized_generate_message_lines }
+      )
       ErbHelper.render_hashes('html/index.html.erb', data, presentation_context)
     end
   end

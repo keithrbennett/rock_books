@@ -41,7 +41,8 @@ module RockBooks
           options.suppress_command_line_validation = true
         end
 
-        message = "Include an extra line separating transactions in the output, default: #{DEFAULT_EXTRA_LINE_ENABLED}"
+        message = 'Include an extra line separating transactions in the output, ' \
+          "default: #{DEFAULT_EXTRA_LINE_ENABLED}"
         parser.on('-e', '--[no-]extra_output_line [FLAG]', TrueClass, message) do |v|
           options.extra_output_line = (v.nil? || v)
         end

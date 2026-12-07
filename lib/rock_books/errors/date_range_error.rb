@@ -9,6 +9,7 @@ module RockBooks
       @start_date = start_date
       @end_date = end_date
       @extra_string = extra_string
+      super()
     end
 
     def to_s

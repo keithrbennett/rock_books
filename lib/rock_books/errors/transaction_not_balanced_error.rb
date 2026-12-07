@@ -13,7 +13,7 @@ module RockBooks
     end
 
     def to_s
-      amount_string = '%0.2f' % discrepancy
+      amount_string = format('%0.2f', discrepancy)
       "Transaction not balanced; discrepancy is #{amount_string}. Context: #{journal_entry_context}"
     end
   end

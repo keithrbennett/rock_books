@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module RockBooks
-  class JournalEntryContext < Struct.new(:journal, :linenum, :line)
+  JournalEntryContext = Struct.new(:journal, :linenum, :line) do
     def chart_of_accounts
       journal.chart_of_accounts
     end

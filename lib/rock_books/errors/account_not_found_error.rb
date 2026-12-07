@@ -15,7 +15,8 @@ module RockBooks
 
     def to_s
       ctx = journal_entry_context
-      "Account code '#{code}' in journal '#{ctx.journal.short_name}', line ##{ctx.linenum} not found in chart of accounts. Line: '#{ctx.line}'"
+      "Account code '#{code}' in journal '#{ctx.journal.short_name}', line ##{ctx.linenum} " \
+        "not found in chart of accounts. Line: '#{ctx.line}'"
     end
   end
 end
