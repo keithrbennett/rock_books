@@ -2,6 +2,22 @@
 
 [[go to README](README.md)]
 
+### v0.13.0 (Unreleased)
+
+* Add standalone `mkdown2pdf` CLI for rendering Markdown files to PDF and HTML.
+* Fix core accounting and reporting bugs (`BookSet#all_reports` arity, `BookSetLoader` and `Journal.acct_amounts_in_documents` `NameError`s, `JournalReport` dropping the first leg of 2-line general journal entries, `ReceiptsReportData` unused-receipt scan root and path containment, `--no-receipts` handling during report generation).
+* HTML-escape report bodies, metadata comments, and index page content; anchor and URL-encode `Receipt:` / `Invoice:` hyperlinks.
+* Subclass all custom errors from `RockBooks::Error` and include file paths (and 1-based line numbers for parse errors) in validation errors.
+* Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop configuration.
+* **Breaking / Migration notes:**
+  * Stricter input validation: unknown identifier-shaped `@<name>:` directives (`/\A@[A-Za-z_][\w.-]*:/`, e.g., old `@account:` — use `@account_code:`), invalid `@debit_or_credit` values, malformed chart lines, missing `@title`, and missing, duplicate, reserved, or invalid `@short_name` values (must match `/\A\w[\w.-]*\z/`) now raise `RockBooks::Error`. Plain description lines starting with `@` (such as `@TODO` or `@10:30 lunch`) remain allowed.
+  * Receipt paths that are absolute, contain `..` segments, or resolve outside the receipts directory (via symlinks) are treated as missing in `ReceiptsReportData`, and unused-receipt scanning now uses `receipt_dir` directly (rather than `receipt_dir/receipts`). Blank `Receipt:` placeholder lines are ignored. Lexically unsafe paths (absolute, `..`, control characters, or directory-only paths) are not hyperlinked in HTML reports.
+  * Only standalone `Receipt:` / `Invoice:` lines are hyperlinked (mid-line prose is no longer linked), and `href` path segments are URL-encoded.
+  * Removed the unused `:journal_entry_context` member from `AcctAmount` and the unused `os` runtime dependency.
+  * Aligned gemspec and README license metadata to Apache-2.0 (matching `LICENSE.txt`).
+  * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).
+
+
 ### v0.12.0
 
 * Fix balance sheet grand total computation.

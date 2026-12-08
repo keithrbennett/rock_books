@@ -39,7 +39,7 @@ module RockBooks
 
     module_function def account_code(account_code)
       ->(entry) do
-        entry.acct_amounts.map(&:code).detect { |code| code == account_code }
+        entry.acct_amounts.any? { |aa| aa.code == account_code }
       end
     end
 

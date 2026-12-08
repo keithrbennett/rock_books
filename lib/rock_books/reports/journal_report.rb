@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'stringio'
 require_relative 'data/journal_data'
 require_relative 'helpers/erb_helper'
 require_relative 'helpers/text_report_helper'
@@ -71,7 +72,7 @@ module RockBooks
 
 
     private def format_entry(entry)
-      if entry.acct_amounts.size > 2
+      if entry.acct_amounts.size > 2 || report_data[:doc_type] == 'general_journal'
         format_entry_with_split(entry)
       else
         format_entry_no_split(entry)

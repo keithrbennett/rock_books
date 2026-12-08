@@ -39,7 +39,20 @@ RSpec.describe RockBooks::CommandLineInterface do
     it 'allows missing receipt_dir when do_receipts is false' do
       Dir.mktmpdir do |out_dir|
         opts = build_options(output_dir: out_dir, receipt_dir: '/no/such/receipts', do_receipts: false)
-        expect { described_class.new(opts) }.not_to raise_error
+        opts.verbose_mode = true
+        cli = described_class.new(opts)
+        expect(cli.verbose_mode).to be true
+        expect(described_class::BadCommandError < RockBooks::Error).to be true
+      end
+    end
+
+    it 'raises RockBooks::Error when output_dir cannot be created (SystemCallError)' do
+      Dir.mktmpdir do |dir|
+        blocking_file = File.join(dir, 'not_a_dir')
+        File.write(blocking_file, 'x')
+        opts = build_options(output_dir: blocking_file)
+        expect { described_class.new(opts) }
+          .to raise_error(RockBooks::Error, /could not be created/)
       end
     end
 
@@ -145,19 +158,52 @@ RSpec.describe RockBooks::CommandLineInterface do
         expect(opts.interactive_mode).to be true
         expect(opts.suppress_command_line_validation).to be true
         expect(ARGV).to include('h')
+
+        ENV.delete('ROCKBOOKS_OPTIONS')
+        ARGV.replace(['--extra_output_line', 'w'])
+        long_opts = described_class.new.parse_command_line
+        expect(long_opts.extra_output_line).to be true
+        expect(ARGV).to eq(['w'])
+
+        ARGV.replace(['--no-extra_output_line', 'w'])
+        no_opts = described_class.new.parse_command_line
+        expect(no_opts.extra_output_line).to be false
+        expect(ARGV).to eq(['w'])
       ensure
         ARGV.replace(original_argv)
         ENV['ROCKBOOKS_OPTIONS'] = original_env
       end
     end
 
-    it 'dispatches via Main#call with help flag' do
+    it 'dispatches via Main#call with help flag when only switches are passed via CLI or ENV' do
       original_argv = ARGV.dup
       original_env = ENV['ROCKBOOKS_OPTIONS']
       begin
-        ENV.delete('ROCKBOOKS_OPTIONS')
+        ENV['ROCKBOOKS_OPTIONS'] = '-e false'
         ARGV.replace([])
         expect { described_class.new.call }.to output(/Command Line Switches/).to_stdout
+
+        ENV.delete('ROCKBOOKS_OPTIONS')
+        ARGV.replace(['-e', 'false'])
+        expect { described_class.new.call }.to output(/Command Line Switches/).to_stdout
+
+        Dir.mktmpdir do |out_dir|
+          ARGV.replace(['-i', '/no/such/dir', '-o', out_dir, 'c'])
+          expect do
+            expect { described_class.new.call }.to raise_error(SystemExit)
+          end.to output(
+            a_string_matching(/\A-+\nInput directory.*does not exist/m)
+              .and(satisfy { |s| !/\.rb:\d+/.match?(s) })
+          ).to_stderr
+        end
+
+        ARGV.replace(['--unknown-flag'])
+        expect do
+          expect { described_class.new.call }.to raise_error(SystemExit)
+        end.to output(
+          a_string_matching(/\A-+\ninvalid option: --unknown-flag/m)
+            .and(satisfy { |s| !/\.rb:\d+/.match?(s) })
+        ).to_stderr
       ensure
         ARGV.replace(original_argv)
         ENV['ROCKBOOKS_OPTIONS'] = original_env

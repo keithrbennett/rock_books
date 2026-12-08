@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative '../../documents/journal'
+require_relative '../helpers/text_report_helper'
+
 module RockBooks
   class MultidocTxnByAccountData
     include TextReportHelper

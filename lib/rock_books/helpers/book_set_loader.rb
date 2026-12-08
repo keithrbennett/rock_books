@@ -40,6 +40,47 @@ module RockBooks
       end.keys
     end
 
+    RESERVED_SHORT_NAMES = %w[
+      index
+      balance_sheet
+      income_statement
+      receipts
+      all_txns_by_acct
+      all_txns_by_amount
+      all_txns_by_date
+    ].freeze
+
+    module_function def validate_journals(journals)
+      seen_short_names = {}
+      journals.each do |journal|
+        file_info = journal.filespec ? " (#{journal.filespec})" : ''
+        if journal.short_name.nil? || journal.short_name.empty?
+          title_label = (journal.title.nil? || journal.title.empty?) ? '(untitled)' : journal.title
+          raise Error, "Journal '#{title_label}'#{file_info} is missing a required @short_name."
+        end
+
+        normalized_short_name = journal.short_name.downcase
+
+        if RESERVED_SHORT_NAMES.include?(normalized_short_name)
+          raise Error, "Journal @short_name '#{journal.short_name}'#{file_info} " \
+            'conflicts with a built-in report name.'
+        end
+
+        if journal.title.nil? || journal.title.empty?
+          raise Error, "Journal '#{journal.short_name}'#{file_info} is missing a required @title."
+        end
+
+        if seen_short_names.key?(normalized_short_name)
+          first_file = seen_short_names[normalized_short_name]
+          conflict_info = [first_file, journal.filespec].compact.join(' and ')
+          suffix = conflict_info.empty? ? '' : " (#{conflict_info})"
+          raise Error, "Duplicate journal @short_name '#{journal.short_name}' found#{suffix}."
+        end
+
+        seen_short_names[normalized_short_name] = journal.filespec
+      end
+    end
+
     # Uses all *.txt files in the specified directory; uses @doc_type to determine which
     # is the chart of accounts and which are journals.
     # To exclude a file, make the extension something other than .txt.
@@ -55,6 +96,7 @@ module RockBooks
 
       chart_of_accounts = ChartOfAccounts.from_file(chart_of_account_files.first)
       journals = journal_files.map { |filespec| Journal.from_file(chart_of_accounts, filespec) }
+      validate_journals(journals)
       BookSet.new(run_options, chart_of_accounts, journals)
     end
   end

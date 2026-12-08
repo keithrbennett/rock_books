@@ -24,10 +24,6 @@ RSpec.describe RockBooks::ReceiptsReportData do
   let(:all_entries) { [] }
   let(:receipt_dir) { Dir.mktmpdir }
 
-  before do
-    FileUtils.mkdir_p(File.join(receipt_dir, 'receipts'))
-  end
-
   after do
     FileUtils.remove_entry(receipt_dir)
   end
@@ -36,8 +32,7 @@ RSpec.describe RockBooks::ReceiptsReportData do
     full_path = File.join(receipt_dir, relative_path)
     FileUtils.mkdir_p(File.dirname(full_path))
     FileUtils.touch(full_path)
-    # return path relative to receipt_dir/receipts
-    File.join('receipts', relative_path.split('receipts/').last)
+    relative_path
   end
 
   def create_journal_entry(date_string, doc_short_name, receipts_array)
@@ -51,9 +46,9 @@ RSpec.describe RockBooks::ReceiptsReportData do
   end
 
   context 'when handling existing_receipts' do
-    let(:receipt_a) { create_receipt_file('receipts/2023-01-01-a.jpg') }
-    let(:receipt_b) { create_receipt_file('receipts/2023-01-02-b.png') }
-    let(:receipt_c) { create_receipt_file('receipts/2023-01-03-c.pdf') }
+    let(:receipt_a) { create_receipt_file('01/2023-01-01-a.jpg') }
+    let(:receipt_b) { create_receipt_file('01/2023-01-02-b.png') }
+    let(:receipt_c) { create_receipt_file('02/2023-01-03-c.pdf') }
 
     before do
       create_journal_entry('2023-01-01', 'journal_x', [receipt_b, receipt_a])
@@ -80,9 +75,9 @@ RSpec.describe RockBooks::ReceiptsReportData do
   end
 
   context 'when handling missing_receipts' do
-    let(:missing_receipt_d) { File.join('receipts', '2023-01-04-d.jpg') }
-    let(:missing_receipt_e) { File.join('receipts', '2023-01-05-e.png') }
-    let(:missing_receipt_f) { File.join('receipts', '2023-01-06-f.pdf') }
+    let(:missing_receipt_d) { File.join('01', '2023-01-04-d.jpg') }
+    let(:missing_receipt_e) { File.join('01', '2023-01-05-e.png') }
+    let(:missing_receipt_f) { File.join('02', '2023-01-06-f.pdf') }
 
     before do
       create_journal_entry('2023-01-04', 'journal_p', [missing_receipt_e, missing_receipt_d])
@@ -112,21 +107,90 @@ RSpec.describe RockBooks::ReceiptsReportData do
   end
 
   context 'when handling unused_receipt_filespecs' do
-    let(:existing_on_disk_a) { create_receipt_file('receipts/alpha.jpg') }
+    let(:existing_on_disk_a) { create_receipt_file('01/alpha.jpg') }
 
     before do
-      create_receipt_file('receipts/beta.png')
-      create_receipt_file('receipts/gamma.pdf')
-      # Reference 'alpha.jpg' in a journal entry, leaving 'beta.png' and 'gamma.pdf' unused
+      create_receipt_file('01/beta.png')
+      create_receipt_file('02/gamma.pdf')
+      # Reference '01/alpha.jpg' in a journal entry, leaving '01/beta.png' and '02/gamma.pdf' unused
       create_journal_entry('2023-02-01', 'journal_z', [existing_on_disk_a])
     end
 
-    it 'sorts unused_receipt_filespecs alphabetically' do
+    it 'sorts unused_receipt_filespecs alphabetically relative to receipt_dir' do
       result = report_data.fetch
       expect(result[:unused]).to eq([
-        'receipts/beta.png',
-        'receipts/gamma.pdf',
+        '01/beta.png',
+        '02/gamma.pdf',
       ])
+    end
+  end
+
+  context 'when receipt paths are absolute or escape receipt_dir' do
+    it 'treats escaping paths as missing even if the target exists and handles glob metacharacters in root' do
+      Dir.mktmpdir('rock_books_[test]') do |parent|
+        secret = File.join(parent, 'secret.txt')
+        File.write(secret, 'top secret')
+        nested_receipt_dir = File.join(parent, 'receipts')
+        FileUtils.mkdir_p(File.join(nested_receipt_dir, '01'))
+        FileUtils.touch(File.join(nested_receipt_dir, '01', 'keep.pdf'))
+
+        entries = [
+          journal_entry_class[Date.parse('2023-03-01'), [], 'journal_z', 'desc',
+            ['../secret.txt', '/01/keep.pdf', '01/nonexistent/../keep.pdf', "01/nul\0.pdf"]],
+        ]
+        result = described_class.new(entries, nested_receipt_dir).fetch
+
+        expect(result[:unused]).to eq(['01/keep.pdf'])
+        expect(result[:existing]).to be_empty
+        expect(result[:missing]).to eq([
+          { receipt: '../secret.txt',              journal: 'journal_z' },
+          { receipt: '/01/keep.pdf',               journal: 'journal_z' },
+          { receipt: '01/nonexistent/../keep.pdf', journal: 'journal_z' },
+          { receipt: "01/nul\0.pdf",               journal: 'journal_z' },
+        ])
+      end
+    end
+
+    it 'handles in-root symlinks cleanly and excludes symlinks escaping receipt_dir' do
+      Dir.mktmpdir do |parent|
+        outside = File.join(parent, 'outside.txt')
+        File.write(outside, 'secret')
+        nested_receipt_dir = File.join(parent, 'receipts')
+        FileUtils.mkdir_p(File.join(nested_receipt_dir, '01'))
+        target = File.join(nested_receipt_dir, '01', 'orig.pdf')
+        FileUtils.touch(target)
+        colon_file = File.join(nested_receipt_dir, 'a:1.pdf')
+        FileUtils.touch(colon_file)
+        File.symlink(target, File.join(nested_receipt_dir, 'latest.pdf'))
+        File.symlink(outside, File.join(nested_receipt_dir, 'escape_link.pdf'))
+
+        entries = [
+          journal_entry_class[Date.parse('2023-03-02'), [], 'journal_z', 'desc',
+            ['latest.pdf', 'escape_link.pdf', 'a:1.pdf']],
+        ]
+        result = described_class.new(entries, nested_receipt_dir).fetch
+
+        expect(result[:existing]).to eq([
+          { receipt: 'a:1.pdf',    journal: 'journal_z' },
+          { receipt: 'latest.pdf', journal: 'journal_z' },
+        ])
+        expect(result[:missing]).to eq([{ receipt: 'escape_link.pdf', journal: 'journal_z' }])
+        expect(result[:unused]).to be_empty
+
+        # Also verify backslash-separated path resolves cleanly to 01/orig.pdf
+        bs_entries = [journal_entry_class[Date.parse('2023-03-02'), [], 'journal_z', 'desc', ['01\orig.pdf']]]
+        bs_result = described_class.new(bs_entries, nested_receipt_dir).fetch
+        expect(bs_result[:existing]).to eq([{ receipt: '01\orig.pdf', journal: 'journal_z' }])
+      end
+    end
+
+    it 'raises RockBooks::Error when receipt_dir is nil or empty and accepts empty Pathname dirs' do
+      expect { described_class.new([], nil).fetch }
+        .to raise_error(RockBooks::Error, /Receipt directory is not configured/)
+
+      Dir.mktmpdir do |empty_dir|
+        expect(described_class.new([], Pathname.new(empty_dir)).fetch[:unused]).to eq([])
+      end
     end
   end
 end

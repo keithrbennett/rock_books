@@ -4,7 +4,8 @@ require 'fileutils'
 require 'forwardable'
 require 'ostruct'
 
-require_relative '../../rock_books'
+require_relative '../constants'
+require_relative '../errors/error'
 require_relative '../version'
 require_relative '../reports/data/receipts_report_data'
 require_relative '../reports/helpers/text_report_helper'
@@ -22,7 +23,7 @@ module RockBooks
     Command = Struct.new(:min_string, :max_string, :action)
 
 
-    class BadCommandError < RuntimeError; end
+    class BadCommandError < Error; end
 
 
     # Enable use of some BookSet methods in shell with long and short aliases:
@@ -43,15 +44,18 @@ module RockBooks
     HELP_TEXT = "
 Command Line Switches:                    [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
 
--e   include an extra line separating transactions in the output, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
--i   input directory specification, default: '#{DEFAULT_INPUT_DIR}'
--o   output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
--r   receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
--s   run in shell mode
+-e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
+-h, --help                    show this help
+-i, --input_dir DIR           input directory specification, default: '#{DEFAULT_INPUT_DIR}'
+-o, --output_dir DIR          output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
+-r, --receipt_dir DIR         receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
+-s, --shell                   run in shell mode
+-v, --[no-]verbose            verbose mode
+    --[no-]receipts           include or disable receipt reporting and validation
 
 Commands:
 
-rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused
+rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
 w[rite_reports]           - write all reports to the output directory (see -o option)
 c[hart_of_accounts]       - chart of accounts
@@ -72,7 +76,7 @@ When in interactive shell mode:
     def initialize(run_options)
       @run_options = run_options
       @interactive_mode = !!run_options.interactive_mode
-      @verbose_mode = run_options.verbose
+      @verbose_mode = run_options.verbose_mode
 
       validate_run_options(run_options)
       # book_set is set with a lazy initializer
@@ -98,7 +102,7 @@ When in interactive shell mode:
         begin
           FileUtils.mkdir_p(options.output_dir)
           nil
-        rescue Errno::EACCES
+        rescue SystemCallError
           "Output directory '#{options.output_dir}' does not exist and could not be created. "
         end
       end
@@ -111,7 +115,7 @@ When in interactive shell mode:
       output = []
       output << validate_input_dir.()
       output << validate_output_dir.()
-      if run_options.do_receipts
+      if RockBooks.receipts_enabled?(options)
         output << validate_receipt_dir.()
       end
 
@@ -121,7 +125,7 @@ When in interactive shell mode:
         message = <<~HEREDOC
           #{output.compact.join("\n")}
 
-          Running this program assumes that you you have:
+          Running this program assumes that you have:
 
           * an input directory containing documents with your accounting data.#{' '}
             The default directory for this is #{DEFAULT_INPUT_DIR} and can be overridden
@@ -289,7 +293,7 @@ When in interactive shell mode:
     end
 
     def cmd_rec(options)
-      unless run_options.do_receipts
+      unless RockBooks.receipts_enabled?(run_options)
         raise Error, 'Receipt processing was requested but has been disabled with --no-receipts.'
       end
 

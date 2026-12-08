@@ -12,8 +12,8 @@ Gem::Specification.new do |spec|
 
   spec.summary       = 'Very basic accounting package.'
   spec.description   = 'Extremely primitive accounting software.'
-  spec.homepage      = 'http://example.com'
-  spec.license       = 'MIT'
+  spec.homepage      = 'https://github.com/keithrbennett/rock_books'
+  spec.license       = 'Apache-2.0'
   spec.required_ruby_version = '>= 3.3'
 
   # Prevent pushing this gem to RubyGems.org. To allow pushes either set the 'allowed_push_host'
@@ -24,8 +24,10 @@ Gem::Specification.new do |spec|
   #   raise 'RubyGems 2.0 or newer is required to protect against public gem pushes.'
   # end
 
-  spec.files = `git ls-files -z`.split("\x0").reject do |f|
-    f.match(%r{^(test|spec|features)/})
+  spec.files = `git ls-files -z`.split("\x0").select do |f|
+    f.match?(%r{\A(lib|exe|assets)/}) ||
+      f.match?(%r{\Asample_data/minimal/(rockbooks-inputs|receipts)/}) ||
+      %w[LICENSE.txt README.md MANUAL.md REPORTS.md RELEASE_NOTES.md].include?(f)
   end
   spec.bindir        = 'exe'
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
@@ -35,10 +37,9 @@ Gem::Specification.new do |spec|
   spec.add_dependency 'kramdown', '~> 2.4'
   spec.add_dependency 'kramdown-parser-gfm', '~> 1.1'
   spec.add_dependency 'matrix', '>= 0.4.0', '< 1'
-  spec.add_dependency 'os', '> 1.0.0', '< 2'
   spec.add_dependency 'ostruct', '>= 0.6'
   spec.add_dependency 'prawn', '>= 2.4.0', '< 3'
   spec.add_dependency 'pry', '>= 0.14.2', '< 2'
-  spec.add_dependency 'tty-progressbar', '0.18.2', '< 2'
+  spec.add_dependency 'tty-progressbar', '>= 0.18.2', '< 2'
   spec.metadata['rubygems_mfa_required'] = 'true'
 end

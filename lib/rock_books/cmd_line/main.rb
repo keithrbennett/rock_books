@@ -2,10 +2,10 @@
 
 require 'amazing_print'
 require 'optparse'
-require 'pry'
 require 'shellwords'
 
-require_relative '../../rock_books'
+require_relative '../constants'
+require_relative '../errors/error'
 require_relative '../documents/book_set'
 require_relative 'command_line_interface'
 
@@ -43,8 +43,11 @@ module RockBooks
 
         message = 'Include an extra line separating transactions in the output, ' \
           "default: #{DEFAULT_EXTRA_LINE_ENABLED}"
-        parser.on('-e', '--[no-]extra_output_line [FLAG]', TrueClass, message) do |v|
+        parser.on('-e [FLAG]', TrueClass, message) do |v|
           options.extra_output_line = (v.nil? || v)
+        end
+        parser.on('--[no-]extra_output_line', message) do |v|
+          options.extra_output_line = v
         end
 
         parser.on('-i', '--input_dir DIR',
@@ -84,9 +87,21 @@ module RockBooks
     end
 
     def call
-      ARGV << '-h' if ARGV.empty?
       run_options = parse_command_line
+      if ARGV.empty? && !run_options.interactive_mode
+        ARGV << 'h'
+        run_options.suppress_command_line_validation = true
+      end
       CommandLineInterface.new(run_options).call
+    rescue RockBooks::Error, OptionParser::ParseError => e
+      $stderr.puts \
+        <<~HEREDOC
+          #{'-' * 79}
+          #{e}
+          #{'-' * 79}
+        HEREDOC
+
+      exit(-1)
     rescue => e
       $stderr.puts \
       <<~HEREDOC

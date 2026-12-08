@@ -8,7 +8,9 @@
 <% end -%>
 <% if short_name -%>
 <%= fn_center.("Journal Short Name: #{short_name}") %>
+<% if debit_or_credit -%>
 <%= fn_center.("Amounts shown are #{debit_or_credit}s to specified accounts (negate for #{short_name})") %>
+<% end -%>
 <% end -%>
 
 <%= fn_center.(generated) %>

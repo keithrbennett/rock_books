@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../documents/journal_entry'
 require_relative '../../types/acct_amount'
 
 module RockBooks
@@ -27,6 +28,7 @@ module RockBooks
         name:              journal.chart_of_accounts.name_for_code(journal.account_code),
         title:             journal.title,
         short_name:        journal.short_name,
+        doc_type:          journal.doc_type,
         debit_or_credit:   journal.debit_or_credit,
         start_date:        context.chart_of_accounts.start_date,
         end_date:          context.chart_of_accounts.end_date,

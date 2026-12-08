@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require_relative '../errors/transaction_not_balanced_error'
+require_relative 'error'
 
 module RockBooks
-  class TransactionNotBalancedError < RuntimeError
+  class TransactionNotBalancedError < Error
     attr_reader :discrepancy, :journal_entry_context
 
     def initialize(discrepancy, journal_entry_context)

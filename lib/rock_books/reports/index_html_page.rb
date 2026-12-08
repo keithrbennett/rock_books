@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../constants'
+require_relative 'helpers/text_report_helper'
 require_relative 'report_context'
 
 
@@ -15,7 +17,7 @@ module RockBooks
         metadata:          metadata,
         journals:          context.journals,
         chart_of_accounts: context.chart_of_accounts,
-        run_options:       run_options,
+        receipts_enabled:  RockBooks.receipts_enabled?(run_options),
       }
     end
 

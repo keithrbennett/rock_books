@@ -41,6 +41,8 @@ RSpec.describe RockBooks::JournalEntryFilters do
     expect(described_class.filter(entries, described_class.month(2020, 6))).to eq([e2])
     expect(described_class.filter(entries, described_class.day(2021, 1, 15))).to eq([e3])
     expect(described_class.filter(entries, described_class.account_code('supplies'))).to eq([e1, e3])
+    expect(described_class.account_code('supplies').call(e1)).to be(true)
+    expect(described_class.account_code('supplies').call(e2)).to be(false)
   end
 
   it 'filters by date ranges using both String and Date inputs' do

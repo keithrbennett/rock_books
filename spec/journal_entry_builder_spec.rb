@@ -72,10 +72,17 @@ module RockBooks
       expect { bad_float_builder.build }.to raise_error(RockBooks::Error, /Float conversion/)
 
       bad_date_len_builder = create_journal_entry_builder('2018-5-1  5.00  701')
-      expect { bad_date_len_builder.build }.to raise_error(RockBooks::Error, /YYYY-MM-DD/)
+      expect { bad_date_len_builder.build }
+        .to raise_error(RockBooks::Error, /YYYY-MM-DD in journal 'sample_journal', line 1/)
 
       bad_date_val_builder = create_journal_entry_builder('2018-99-99  5.00  701')
       expect { bad_date_val_builder.build }.to raise_error(RockBooks::Error, /YYYY-MM-DD/)
+
+      untitled_journal = Journal.from_string(Samples.chart_of_accounts, "@account_code: 101\n")
+      untitled_builder = described_class.new(JournalEntryContext.new(untitled_journal, 2,
+        '2018-99-99  5.00  701'))
+      expect { untitled_builder.build }
+        .to raise_error(RockBooks::Error, /YYYY-MM-DD in journal '\(untitled\)', line 2/)
     end
   end
 end

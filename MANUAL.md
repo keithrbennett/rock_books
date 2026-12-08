@@ -16,7 +16,7 @@ Install the RockBooks software:
 
 It is recommended that you create a directory structure such as this:
 
-```.
+```
 ├── 2021-xyz-inc
 │   ├── invoices
 │   ├── receipts
@@ -82,7 +82,7 @@ The general journal is a special case of journal because transactions in it do n
 
 * _input records_ - repeating records appropriate to the document type, i.e. accounts for the chart of accounts and transactions for journals
 
-* _document properties_ - per document properties such as title, account; property names are preceded by `@` and initialized like this: `@account: ck_abc`.
+* _document properties_ - per document properties such as title, account; property names are preceded by `@` and initialized like this: `@account_code: ck_abc`.
 
 
 ### Input Data File Format
@@ -105,9 +105,12 @@ as opposed to input records, will be expressed as lines beginning with `@`:
 
 ```
 @doc_type: journal
-@title: "ABC Bank Checking Account Disbursements Journal"
-@account: ck_abc
+@title: ABC Bank Checking Account Disbursements Journal
+@short_name: ck_abc
+@account_code: ck_abc
 ```
+
+Every journal must include `@doc_type`, `@title`, and a unique `@short_name` (starting with an ASCII letter, digit, or underscore, containing only ASCII letters, digits, underscores, hyphens, and periods, and not matching a built-in report name). Lines matching `@<name>:` (starting with a letter or underscore) are parsed as directives; unknown directives raise an error.
 
 #### Input Records
 
@@ -128,9 +131,9 @@ Data lines will contain fields that an be separated with an arbitrary number of 
 
 In journals, all entries will begin with dates, and all dates begin with numerals, so the
 presence of a numeral in the first column will be interpreted as the beginning of a new
-transaction (entry). Any lines following it not beginning with a `#` or number will be
-assumed to be the textual description of the transaction, and will be saved along with
-its other data and included in reports.
+transaction (entry). Any lines following it not beginning with a `#`, a number, or a directive
+(`@<name>:`) will be assumed to be the textual description of the transaction, and will be saved
+along with its other data and included in reports.
 
 In order to make the entry of dates more convenient, many documents will support
 a `@date_prefix` property that will be prepended to dates. For example, if this prefix
@@ -156,7 +159,7 @@ listing the accounts, including their codes, types, and names.
 
 You'll need to provide a chart of accounts file that includes the following line in the header:
 
-`@document_type: chart_of_accounts`
+`@doc_type: chart_of_accounts`
 
 This file should contain the accounts
 that will be used. Each account should contain the following fields:
@@ -200,11 +203,15 @@ Here are some examples of possible journals:
 * sales (all sales, or 1 journal per client)
 * a loan to/from shareholder/owner account
 
-Each journal data file needs to contain:
+Each journal data file needs to contain `@doc_type`, `@title`, and a unique `@short_name` (see Document Properties above), for example:
 
-`@doc_type: journal`
+```
+@doc_type: journal
+@title: PayPal Account Journal
+@short_name: paypal
+```
 
-Also, it needs to identify the code of the account the journal is representing.
+Also, for a regular (non-general) journal, it needs to identify the code of the account the journal is representing.
 So for example, if it is a journal of a PayPal account, and the PayPal 
 account's code is `paypal`, then you'll need a line like this in your journal file:
 

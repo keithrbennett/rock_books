@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'erb'
+
 module ErbHelper
   def self.erb_template(erb_relative_filespec)
     erb_filespec = File.absolute_path(File.join(File.dirname(__FILE__), '..', 'templates',

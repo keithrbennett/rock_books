@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+require_relative '../../documents/journal'
+require_relative '../../filters/journal_entry_filters'
+require_relative '../helpers/text_report_helper'
+
 module RockBooks
   class TxOneAccountData
     include TextReportHelper
@@ -24,7 +28,7 @@ module RockBooks
         account_string: account_string,
         entries:        entries,
         total:          account_total,
-        totals:         AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries)),
+        totals:         totals,
         grand_total:    totals.values.sum.round(2),
       }
     end

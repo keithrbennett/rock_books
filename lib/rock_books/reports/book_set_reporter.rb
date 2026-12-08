@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
-require_relative '../documents/book_set'
+require 'amazing_print'
+require 'fileutils'
+require_relative '../constants'
+require_relative '../version'
 
 require_relative 'balance_sheet'
 require_relative 'data/bs_is_data'
@@ -30,6 +33,7 @@ module RockBooks
     def_delegator :book_set, :journals
     def_delegator :book_set, :chart_of_accounts
     def_delegator :book_set, :run_options
+    def_delegator :book_set, :receipts_enabled?
 
     FONT_FILESPEC = File.absolute_path(File.join(File.dirname(__FILE__), '..', '..', '..', 'assets', 'fonts',
       'JetBrainsMono-Medium.ttf'))
@@ -40,7 +44,7 @@ module RockBooks
       @output_dir = run_options.output_dir
       @filter = filter
       @context = ReportContext.new(book_set)
-      @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: report_count + 10)
+      @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: report_count + 2)
     end
 
     def generate
@@ -51,7 +55,7 @@ module RockBooks
       do_journals
       do_transaction_reports
       do_single_account_reports
-      do_receipts_report
+      do_receipts_report if receipts_enabled?
       progress_bar.advance(caption: 'Finished generating reports.')
       progress_bar.finish
     end
@@ -61,7 +65,7 @@ module RockBooks
       journal_count = journals.size
       txn_report_count = 3
       single_account_count = chart_of_accounts.accounts.size
-      receipt_report_count = 1
+      receipt_report_count = receipts_enabled? ? 1 : 0
       bal_sheet_income_statement + journal_count + txn_report_count +
         single_account_count + receipt_report_count
     end
@@ -85,7 +89,9 @@ module RockBooks
         [account.code.to_sym, TxOneAccountData.new(context, account.code).fetch]
       end
 
-      reports[:receipts] = ReceiptsReportData.new(book_set.all_entries, run_options.receipt_dir).fetch
+      if receipts_enabled?
+        reports[:receipts] = ReceiptsReportData.new(book_set.all_entries, run_options.receipt_dir).fetch
+      end
       reports
     end
 
@@ -135,7 +141,7 @@ module RockBooks
         short_name = ('acct_' + account.code).to_sym
         data = TxOneAccountData.new(context, account.code).fetch
         text_report = TxOneAccount.new(data, context).generate
-        write_report(short_name, text_report)
+        write_report(short_name, text_report, single_account: true)
       end
     end
 
@@ -155,11 +161,10 @@ module RockBooks
     end
 
 
-    # "./pdf/short_name.pdf" or "./pdf/single_account/short_name.pdf"
-    private def build_filespec(directory, short_name, file_format)
+    # "./pdf/short_name.pdf" or "./pdf/single-account/short_name.pdf"
+    private def build_filespec(directory, short_name, file_format, single_account: false)
       fragments = [directory, file_format, "#{short_name}.#{file_format}"]
-      is_acct_report = /^acct_/.match(short_name)
-      if is_acct_report
+      if single_account
         fragments.insert(2, SINGLE_ACCT_SUBDIR)
       end
       File.join(*fragments)
@@ -190,10 +195,10 @@ module RockBooks
     end
 
 
-    private def write_report(short_name, text_report)
-      txt_filespec = build_filespec(output_dir, short_name, 'txt')
-      html_filespec = build_filespec(output_dir, short_name, 'html')
-      pdf_filespec = build_filespec(output_dir, short_name, 'pdf')
+    private def write_report(short_name, text_report, single_account: false)
+      txt_filespec = build_filespec(output_dir, short_name, 'txt', single_account: single_account)
+      html_filespec = build_filespec(output_dir, short_name, 'html', single_account: single_account)
+      pdf_filespec = build_filespec(output_dir, short_name, 'pdf', single_account: single_account)
 
       create_text_report = -> { File.write(txt_filespec, text_report) }
 
@@ -206,7 +211,8 @@ module RockBooks
           metadata_comment: html_metadata_comment(short_name),
         }
         html_raw_report = ErbHelper.render_hashes('html/report_page.html.erb', data, {})
-        html_report = ReceiptsHyperlinkConverter.convert(html_raw_report, html_filespec)
+        html_report = ReceiptsHyperlinkConverter.convert(html_raw_report, html_filespec,
+          single_account: single_account)
         File.write(html_filespec, html_report)
       end
 

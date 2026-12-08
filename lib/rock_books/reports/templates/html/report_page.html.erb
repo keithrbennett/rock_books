@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
-  <!-- <%= metadata_comment %> -->
+  <!-- <%= ERB::Util.html_escape(metadata_comment.to_s).gsub(/-{2,}/) { |m| m.chars.join(' ') } %> -->
   <head>
-    <title><%= title %></title>
+    <title><%= ERB::Util.html_escape(title) %></title>
     <meta name="generator" content="RockBooks Accounting"/>
     <style>
         body {
@@ -19,7 +19,7 @@
   </head>
   <body>
     <pre>
-<%=   report_body %>
+<%=   ERB::Util.html_escape(report_body) %>
     </pre>
   </body>
 </html>

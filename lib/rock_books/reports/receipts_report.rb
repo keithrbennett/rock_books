@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'helpers/text_report_helper'
 require_relative 'report_context'
 
 

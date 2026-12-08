@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
-  <!-- <%= metadata %> -->
+  <!-- <%= ERB::Util.html_escape(metadata.to_s).gsub(/-{2,}/) { |m| m.chars.join(' ') } %> -->
   <head>
 
     <meta charset="utf-8">
+    <title><%= ERB::Util.html_escape(entity) %> — Financial Reports</title>
 
     <!--Bootstrap:-->
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.2.1/css/bootstrap.min.css" integrity="sha384-GJzZqFGwb1QTTN6wy59ffF1BuGJpLSa9DkKMp0DgiMDm4iYMj70gZWKYbI706tWS" crossorigin="anonymous">
@@ -43,13 +44,13 @@
 
   <body>
 
-    <h1 class="top_heading"><%= entity %></h1>
+    <h1 class="top_heading"><%= ERB::Util.html_escape(entity) %></h1>
     <h1 class="top_heading">Financial Statements, Reports, and Source Data</h1>
-    <h1 class="top_heading"><%= accounting_period %></h1>
+    <h1 class="top_heading"><%= ERB::Util.html_escape(accounting_period) %></h1>
     <br />
     <br />
-    <h4 class="top_heading"><%= generated[0] %></h4>
-    <h4 class="top_heading"><%= generated[1] %> (<a href="https://github.com/keithrbennett/rock_books">https://github.com/keithrbennett/rock_books</a>)</h4>
+    <h4 class="top_heading"><%= ERB::Util.html_escape(generated[0]) %></h4>
+    <h4 class="top_heading"><%= ERB::Util.html_escape(generated[1]) %> (<a href="https://github.com/keithrbennett/rock_books">https://github.com/keithrbennett/rock_books</a>)</h4>
     <h4 class="top_heading">Open Source Software Provided by <a href="https://www.bbs-software.com/">Bennett Business Solutions, Inc.</a></h4>
     <br />
     <br />
@@ -68,7 +69,7 @@
           link_dir_name = File.join('..', '..', name)
           test_dir_name = name
           if Dir.exist?(test_dir_name)
-            %Q{<a href=#{link_dir_name} class="btn btn-primary">#{caption}</a>}
+            %Q{<a href="#{ERB::Util.html_escape(link_dir_name)}" class="btn btn-primary">#{ERB::Util.html_escape(caption)}</a>}
           end
         end
       %>
@@ -87,20 +88,22 @@
       <a href="all_txns_by_date.html" class="btn btn-primary">By Date</a>
     </div>
 
-    <% collapsible_heading = ->(caption, href) do %Q{
+    <% collapsible_heading = ->(caption, href) do
+      target_id = href.delete_prefix('#')
+      %Q{
     <br /><br />
     <div class="collapsible-heading">
       <div class="container-fluid">
         <div class="row">
 
-          <div class="col-sm2" style="margin-right: 12px;">
-            <a class="btn btn-primary lower_button_width" data-toggle="collapse" href="#{href}" role="button" aria-expanded="false" aria-controls="collapseExample">
+          <div class="col-sm-2">
+            <a class="btn btn-primary lower_button_width" data-toggle="collapse" href="#{ERB::Util.html_escape(href)}" role="button" aria-expanded="false" aria-controls="#{ERB::Util.html_escape(target_id)}">
               +/-
             </a>
           </div>
 
-          <div class="col-sm10">
-            <h2 style="margin: 0px;">#{caption}</h2>
+          <div class="col-sm-10">
+            <h2 style="margin: 0px;">#{ERB::Util.html_escape(caption)}</h2>
           </div>
         </div>
       </div>
@@ -114,7 +117,7 @@
         <ul>
           <% journals.each do |journal|
             filespec = journal.short_name + '.html' %>
-            <li><a href="<%= filespec %>" class="this_page_style"><%= journal.title %></a></li>
+            <li><a href="<%= ERB::Util.html_escape(filespec) %>" class="this_page_style"><%= ERB::Util.html_escape(journal.title) %></a></li>
           <% end %>
         </ul>
       </div>
@@ -130,23 +133,23 @@
               filespec = File.join('single-account', "acct_#{account.code}.html")
               caption = "#{account.name} (#{account.code})"
         %>
-          <li><a href="<%= filespec %>" class="this_page_style"><%= caption %></a></li>
+          <li><a href="<%= ERB::Util.html_escape(filespec) %>" class="this_page_style"><%= ERB::Util.html_escape(caption) %></a></li>
         <% end %>
         </ul>
       </div>
     </div>
 
-    <%= collapsible_heading.('Other', '#other') %>
+    <% if receipts_enabled %>
+      <%= collapsible_heading.('Other', '#other') %>
 
-    <div class="collapse" id="other">
-      <div class="card card-body this_page_style">
-        <ul>
-          <% if run_options.do_receipts  %>
+      <div class="collapse" id="other">
+        <div class="card card-body this_page_style">
+          <ul>
             <li><a href="receipts.html" class="this_page_style">Missing and Existing Receipts</a></li>
-          <% end %>
-        </ul>
+          </ul>
+        </div>
       </div>
-    </div>
+    <% end %>
 
     <%= collapsible_heading.('Reports in PDF and Text Formats', '#other-formats') %>
 
@@ -165,13 +168,13 @@
     <div class="container-fluid">
       <div class="row">
 
-        <div class="col-sm2" style="margin-right: 12px;">
+        <div class="col-sm-2">
           <a class="btn btn-primary lower_button_width" href="../..">
             Browse
           </a>
         </div>
 
-        <div class="col-sm10">
+        <div class="col-sm-10">
           <h2 style="margin: 0px;">Browse All Data Files</h2>
         </div>
       </div>

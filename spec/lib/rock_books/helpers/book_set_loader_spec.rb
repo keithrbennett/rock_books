@@ -80,4 +80,36 @@ RSpec.describe RockBooks::BookSetLoader do
       end.to raise_error(RockBooks::Error, /No journal files found in directory/)
     end
   end
+
+  it 'raises RockBooks::Error on duplicate or missing journal short_name or title' do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, 'chart.txt'), <<~CHART)
+        @doc_type: chart_of_accounts
+        @title: Test Chart
+        @entity: Test Corp
+        @start_date: 2020-01-01
+        @end_date: 2020-12-31
+        ck A Checking
+      CHART
+      opts = build_run_options(input_dir: dir, output_dir: dir)
+
+      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: Visa\n")
+      File.write(File.join(dir, 'j2.txt'), "@doc_type: journal\n@title: J2\n@short_name: visa\n")
+      expect { described_class.load(opts) }
+        .to raise_error(RockBooks::Error, /Duplicate journal @short_name 'visa'/)
+
+      File.delete(File.join(dir, 'j2.txt'))
+      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n")
+      expect { described_class.load(opts) }
+        .to raise_error(RockBooks::Error, /missing a required @short_name/)
+
+      File.write(File.join(dir, 'j1.txt'), "  @doc_type:journal\n@short_name: j1\n")
+      expect { described_class.load(opts) }
+        .to raise_error(RockBooks::Error, /missing a required @title/)
+
+      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: Index\n")
+      expect { described_class.load(opts) }
+        .to raise_error(RockBooks::Error, /conflicts with a built-in report name/)
+    end
+  end
 end

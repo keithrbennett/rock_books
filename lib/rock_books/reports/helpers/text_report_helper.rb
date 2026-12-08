@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative '../../version'
+require_relative '../../errors/error'
+require_relative '../../types/account_type'
 require_relative '../../documents/journal_entry'
 require_relative 'erb_helper'
 
@@ -24,7 +27,7 @@ module RockBooks
 
     def account_code_name_type_string_for_code(account_code)
       account = context.chart_of_accounts.account_for_code(account_code)
-      raise "Account for code #{account_code} not found" unless account
+      raise Error, "Account for code #{account_code} not found" unless account
 
       account_code_name_type_string(account)
     end

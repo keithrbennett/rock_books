@@ -84,4 +84,126 @@ RSpec.describe RockBooks::BookSetReporter do
     expect(report).to include('Supplies')
     expect(report).to include('Shipping')
   end
+
+  it 'formats both legs of 2-line entries in a general_journal report' do
+    chart = RockBooks::ChartOfAccounts.from_string(<<~CHART)
+      @doc_type: chart_of_accounts
+      @title: 2020 Chart
+      @entity: Test Corp
+      @start_date: 2020-01-01
+      @end_date: 2020-12-31
+      ck   A Checking
+      eq   O Owner Equity
+    CHART
+
+    journal = RockBooks::Journal.from_string(chart, <<~JOURNAL)
+      @doc_type: general_journal
+      @title: General Journal
+      @short_name: gen
+
+      2020-01-01 ck 500.00 eq -500.00
+      Initial capital contribution
+    JOURNAL
+
+    opts = OpenStruct.new(extra_output_line: true)
+    book_set = RockBooks::BookSet.new(opts, chart, [journal])
+    context = RockBooks::ReportContext.new(book_set)
+    data = RockBooks::JournalData.new(journal, context, nil).fetch
+    report = RockBooks::JournalReport.new(data, context, nil).generate
+
+    entries_section = report.split('Totals').first
+    expect(entries_section).to include('Checking')
+    expect(entries_section).to include('Owner Equity')
+    expect(entries_section).to include('Initial capital contribution')
+    expect(report).not_to include('Amounts shown are s to specified accounts')
+  end
+
+  it 'skips receipts report when do_receipts is false and HTML-escapes report content' do
+    Dir.mktmpdir do |output_dir|
+      chart = RockBooks::ChartOfAccounts.from_string(<<~CHART)
+        @doc_type: chart_of_accounts
+        @title: 2020 Chart
+        @entity: Evil -- <script>alert(1)</script> --- Corp
+        @start_date: 2020-01-01
+        @end_date: 2020-12-31
+        ck   A Checking
+        sup  E Supplies & <Hardware>
+      CHART
+
+      journal = RockBooks::Journal.from_string(chart, <<~JOURNAL)
+        @doc_type: journal
+        @title: Checking <Journal>
+        @short_name: acct_ck
+        @account_code: ck
+
+        2020-05-01 30.00 sup
+        <b>Receipt note</b>
+      JOURNAL
+
+      run_options = OpenStruct.new(
+        output_dir:        output_dir,
+        receipt_dir:       output_dir,
+        extra_output_line: true,
+        do_receipts:       false
+      )
+      book_set = RockBooks::BookSet.new(run_options, chart, [journal])
+      reporter = nil
+      suppress_io do
+        reporter = described_class.new(book_set)
+        reporter.generate
+      end
+
+      expect(reporter.get_all_report_data).not_to have_key(:receipts)
+      expect(File.exist?(File.join(output_dir, 'txt', 'receipts.txt'))).to be false
+      expect(File.exist?(File.join(output_dir, 'html', 'receipts.html'))).to be false
+
+      # Journal short_name starting with acct_ is written to top-level html/, not single-account/
+      expect(File.exist?(File.join(output_dir, 'html', 'acct_ck.html'))).to be true
+      expect(File.exist?(File.join(output_dir, 'html', 'single-account', 'acct_ck.html'))).to be true
+
+      index_html = File.read(File.join(output_dir, 'html', 'index.html'))
+      expect(index_html).not_to include('<script>alert(1)</script>')
+      expect(index_html).to include('&lt;script&gt;alert(1)&lt;/script&gt;')
+      expect(index_html).to include('Checking &lt;Journal&gt;')
+      expect(index_html).not_to include('receipts.html')
+      expect(index_html).not_to include('href="#other"')
+      expect(index_html).not_to include('id="other"')
+      comment_body = index_html[/<!--(.*?)-->/m, 1]
+      expect(comment_body).not_to include('--')
+
+      journal_html = File.read(File.join(output_dir, 'html', 'acct_ck.html'))
+      expect(journal_html).not_to include('<b>Receipt note</b>')
+      expect(journal_html).to include('&lt;b&gt;Receipt note&lt;/b&gt;')
+
+      # Programmatic callers omitting do_receipts (nil or Struct without do_receipts) get receipts enabled
+      expect(RockBooks.receipts_enabled?(Struct.new(:output_dir).new(output_dir))).to be true
+      Dir.mktmpdir do |nil_out_dir|
+        nil_opts = OpenStruct.new(output_dir: nil_out_dir, receipt_dir: nil_out_dir, extra_output_line: true)
+        nil_book_set = RockBooks::BookSet.new(nil_opts, chart, [journal])
+        nil_reporter = nil
+        suppress_io do
+          nil_reporter = described_class.new(nil_book_set)
+          nil_reporter.generate
+        end
+        expect(nil_reporter.get_all_report_data).to have_key(:receipts)
+        nil_index = File.read(File.join(nil_out_dir, 'html', 'index.html'))
+        expect(nil_index).to include('receipts.html')
+        expect(nil_index).to include('href="#other"')
+        expect(nil_index).to include('id="other"')
+      end
+
+      # TextReportHelper raises RockBooks::Error for an unknown account code
+      helper_host = Class.new do
+        include RockBooks::TextReportHelper
+
+        attr_reader :context
+
+        def initialize(context)
+          @context = context
+        end
+      end.new(RockBooks::ReportContext.new(book_set))
+      expect { helper_host.account_code_name_type_string_for_code('missing_code') }
+        .to raise_error(RockBooks::Error, /Account for code missing_code not found/)
+    end
+  end
 end

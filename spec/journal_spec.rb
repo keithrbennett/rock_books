@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'tmpdir'
 require_relative 'spec_helper'
 require_relative 'samples'
 require_relative '../lib/rock_books/documents/journal'
@@ -173,13 +174,14 @@ module RockBooks
       expect(journal.debit_or_credit).to eq(:debit)
     end
 
-    it 'extracts Receipt: lines and raises on orphan description lines' do
-      data = "@account_code: ck.hsbc\n@short_name: ck\n2018-05-01 10.00 supplies\nReceipt: 05/staples.pdf\n"
+    it 'extracts Receipt: lines, ignores blank Receipt: lines, and raises on orphan description lines' do
+      data = "@account_code: ck.hsbc\n@short_name: ck\n2018-05-01 10.00 supplies\n" \
+        "Receipt: 05/staples.pdf\nReceipt:\n"
       journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.receipts).to eq(['05/staples.pdf'])
 
       expect { suppress_io { described_class.from_string(chart_of_accounts, "orphan description\n") } }
-        .to raise_error(RockBooks::Error, /Entry for this description cannot be found/)
+        .to raise_error(RockBooks::Error, /Entry for this description cannot be found.*line 1/)
     end
 
     it 'supports entries_in_documents, acct_amounts_in_documents with filters, to_s, and ==' do
@@ -203,6 +205,75 @@ module RockBooks
         AcctAmountFilters.account_code('supplies'))
       expect(filtered_amounts.map(&:code)).to eq(['supplies'])
       expect(filtered_amounts.map(&:amount)).to eq([20.0])
+    end
+
+    it 'parses indented directives correctly' do
+      data = [
+        '  @doc_type: general_journal',
+        '  @title: Indented',
+        '  @short_name: ind',
+        '  2018-05-01 ck.hsbc 10.00 supplies -10.00',
+      ].join("\n")
+      journal = described_class.from_string(chart_of_accounts, data)
+      expect(journal.doc_type).to eq('general_journal')
+      expect(journal.title).to eq('Indented')
+      expect(journal.short_name).to eq('ind')
+      expect(journal.entries.size).to eq(1)
+    end
+
+    it 'rejects invalid @debit_or_credit, unsafe @short_name, and unknown @ directives' do
+      expect do
+        suppress_io { described_class.from_string(chart_of_accounts, "@debit_or_credit: Debit\n") }
+      end.to raise_error(RockBooks::Error, /Invalid @debit_or_credit/)
+
+      expect do
+        suppress_io { described_class.from_string(chart_of_accounts, "@short_name: ../../evil\n") }
+      end.to raise_error(RockBooks::Error, /Journal short_name/)
+
+      expect do
+        suppress_io { described_class.from_string(chart_of_accounts, "@short_name: .hidden\n") }
+      end.to raise_error(RockBooks::Error, /Journal short_name/)
+
+      expect do
+        suppress_io do
+          described_class.from_string(chart_of_accounts,
+            "@account_code: ck.hsbc\n2018-05-01 10.00 supplies\n@foo-bar: ck.hsbc\n")
+        end
+      end.to raise_error(RockBooks::Error, /Unrecognized directive.*line 3/)
+
+      expect do
+        described_class.from_string(chart_of_accounts,
+          "@account_code: ck.hsbc\n2018-05-01 10.00 supplies\n@short_name: late\n")
+      end.to raise_error(RockBooks::Error, /@short_name directive must appear before.*line 3/)
+    end
+
+    it 'allows description lines starting with @ when not shaped like directives' do
+      data = "@account_code: ck.hsbc\n2018-05-01 10.00 supplies\n@TODO ask accountant\n@10:30 lunch\n"
+      journal = described_class.from_string(chart_of_accounts, data)
+      expect(journal.entries.first.description).to include('@TODO ask accountant')
+      expect(journal.entries.first.description).to include('@10:30 lunch')
+    end
+
+    it 'ensures specific error classes inherit from RockBooks::Error' do
+      expect(AccountNotFoundError < RockBooks::Error).to be true
+      expect(DateRangeError < RockBooks::Error).to be true
+      expect(IncorrectSequenceError < RockBooks::Error).to be true
+      expect(TransactionNotBalancedError < RockBooks::Error).to be true
+      err = DateRangeError.new(Date.iso8601('2020-01-01'), Date.iso8601('2019-01-01'),
+        Date.iso8601('2019-12-31'))
+      expect(err.message).to include('2020-01-01 is not within')
+
+      Dir.mktmpdir do |dir|
+        acct_err_file = File.join(dir, 'bad_acct.txt')
+        File.write(acct_err_file, "@account_code: no_such_acct\n")
+        expect { described_class.from_file(chart_of_accounts, acct_err_file) }
+          .to raise_error(AccountNotFoundError, /journal '\(untitled\)' in '.*bad_acct\.txt', line #1/)
+
+        seq_err_file = File.join(dir, 'bad_seq.txt')
+        File.write(seq_err_file, "@doc_type: general_journal\n@short_name: gen\n2018-05-01 ck.hsbc\n")
+        expect { described_class.from_file(chart_of_accounts, seq_err_file) }
+          .to raise_error(IncorrectSequenceError, /journal 'gen' in '.*bad_seq\.txt', line #3/)
+      end
     end
   end
 end

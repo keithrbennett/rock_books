@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'tmpdir'
 require_relative '../lib/rock_books/documents/chart_of_accounts'
 require_relative '../lib/rock_books/types/account'
 
@@ -79,10 +80,51 @@ module RockBooks
       expect { described_class.from_string("@title: Missing Fields\n") }
         .to raise_error(RockBooks::Error, /lacks required fields/)
 
-      expect { suppress_io { described_class.from_string("#{sample_text}bad Z Invalid Type\n") } }
-        .to raise_error(RockBooks::Error, /Account type of Z not valid/)
+      expect { described_class.from_string(sample_text.sub(sample_title, '')) }
+        .to raise_error(RockBooks::Error, /lacks required fields: title/)
 
-      expect { Account.new('bad code1', :asset, 'Invalid Space') }.to raise_error(/may only contain/)
+      no_accounts_text = sample_text.lines[0..-2].join
+      expect { described_class.from_string(no_accounts_text) }
+        .to raise_error(RockBooks::Error, /lacks required fields: accounts/)
+
+      Dir.mktmpdir do |dir|
+        chart_path = File.join(dir, 'bad_chart.txt')
+        File.write(chart_path, "@title: Only Title\n")
+        expect { described_class.from_file(chart_path) }
+          .to raise_error(RockBooks::Error, /in '.*bad_chart\.txt' lacks required fields/)
+      end
+
+      expect { suppress_io { described_class.from_string("#{sample_text}bad Z Invalid Type\n") } }
+        .to raise_error(RockBooks::Error, /Account type of Z not valid.*line 8/)
+
+      expect { suppress_io { described_class.from_string("#{sample_text}bad! A Invalid Code\n") } }
+        .to raise_error(RockBooks::Error, /may only contain.*line 8/)
+
+      expect { suppress_io { described_class.from_string("#{sample_text}malformed_only_code\n") } }
+        .to raise_error(RockBooks::Error, /Malformed account line.*line 8/)
+
+      expect { suppress_io { described_class.from_string("#{sample_text}@bogus-dir: val\n") } }
+        .to raise_error(RockBooks::Error, /Unrecognized directive.*line 8/)
+
+      indented_chart = described_class.from_string([
+        '  @title: Indented Chart',
+        '  @doc_type: chart_of_accounts',
+        '  @entity: Indented Corp',
+        '  @start_date: 2019-01-01',
+        '  @end_date: 2019-12-31',
+        '  ck A Checking',
+      ].join("\n"))
+      expect(indented_chart.title).to eq('Indented Chart')
+      expect(indented_chart.accounts.map(&:code)).to eq(['ck'])
+
+      override_chart = described_class.from_string("#{sample_text}@entity: Final Corp\n")
+      expect(override_chart.entity).to eq('Final Corp')
+
+      expect { described_class.from_string(sample_text.sub(start_date, '2019-99-99')) }
+        .to raise_error(RockBooks::Error, /Invalid date '2019-99-99'.*line 4/)
+
+      expect { Account.new('bad code1', :asset, 'Invalid Space') }
+        .to raise_error(RockBooks::Error, /may only contain/)
       expect(AccountType.symbol_to_type(:liability)).to eq(AccountType::LIABILITY)
 
       full_chart = described_class.from_string(<<~CHART)
@@ -103,7 +145,8 @@ module RockBooks
       expect(full_chart.debit_or_credit_for_code('l1')).to eq(:credit)
       expect(full_chart.debit_or_credit_for_code('o1')).to eq(:credit)
       expect(full_chart.debit_or_credit_for_code('i1')).to eq(:credit)
-      expect { full_chart.debit_or_credit_for_code('missing') }.to raise_error(/Unexpected type/)
+      expect { full_chart.debit_or_credit_for_code('missing') }
+        .to raise_error(RockBooks::Error, /Unexpected type/)
       expect(full_chart.account_codes_of_type(:asset)).to eq(['a1'])
       expect(full_chart == described_class.from_string(<<~CHART)).to be true
         @title: Full

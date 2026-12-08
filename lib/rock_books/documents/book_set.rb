@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require 'amazing_print'
-require 'os'
 
+require_relative '../constants'
 require_relative 'chart_of_accounts'
 require_relative 'journal'
 require_relative '../filters/journal_entry_filters'  # for shell mode
@@ -10,7 +10,6 @@ require_relative '../helpers/parse_helper'
 require_relative '../reports/book_set_reporter'
 
 require 'erb'
-require 'open3'
 
 module RockBooks
   BookSet = Struct.new(:run_options, :chart_of_accounts, :journals)
@@ -21,6 +20,10 @@ module RockBooks
 
     def extra_output_line
       run_options.extra_output_line
+    end
+
+    def receipts_enabled?
+      RockBooks.receipts_enabled?(run_options)
     end
 
     def journal_names

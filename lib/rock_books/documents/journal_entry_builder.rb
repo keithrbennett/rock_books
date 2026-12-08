@@ -5,7 +5,7 @@ require_relative '../errors/transaction_not_balanced_error'
 require_relative '../types/acct_amount'
 require_relative '../types/journal_entry_context'
 require_relative 'chart_of_accounts'
-require_relative 'journal'
+require_relative 'journal_entry'
 
 module RockBooks
   JournalEntryBuilder = Struct.new(:journal_entry_context) do
@@ -82,7 +82,8 @@ module RockBooks
     def build_acct_amount_array(date, tokens)
       unless general_journal?
         if journal.account_code.nil?
-          raise Error, "An '@account_code: ' line has not yet been specified in this journal."
+          raise Error, "An '@account_code: ' line has not yet been specified in this journal" \
+            "#{journal_entry_context.file_fragment} (line #{linenum})."
         end
 
         # Prepend the array with the document account code so that total amount will be associated with it.
@@ -103,7 +104,8 @@ module RockBooks
       begin
         convert_amounts_to_floats(tokens)
       rescue ArgumentError
-        raise Error, "Float conversion or other parse error for #{date}, #{tokens}."
+        raise Error, "Float conversion or other parse error for #{date}, #{tokens}" \
+          "#{journal_entry_context.file_fragment} (line #{linenum})."
       end
 
       unless general_journal?
@@ -130,9 +132,11 @@ module RockBooks
       date_string = journal.date_prefix + tokens[0]
 
       raise_date_format_error = -> do
+        journal_name = (journal.title.nil? || journal.title.empty?) ?
+          journal_entry_context.journal_label : journal.title
         raise Error, "Date string was '#{date_string}' but should be a valid date in the form " \
           'YYYY-MM-DD in ' \
-            "journal '#{journal_entry_context[:journal].title}', line #{journal_entry_context[:linenum]}."
+            "journal '#{journal_name}'#{journal_entry_context.file_fragment}, line #{linenum}."
       end
 
       raise_date_format_error.() if date_string.length != 10

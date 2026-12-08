@@ -12,7 +12,7 @@ The generated reports and supporting files can be submitted in the form of a zip
 
 A supreme goal of this project is to give _you_ control over your data. Want to serialize it to YAML, JSON, CSV, or manipulate it in your custom code? No problem! 
 
-After entering the data in input files, a single command validates the input and generates the reports and home page. A `rockbooks_reports/html/index.html` file is generated that links to the reports, input documents, receipts, invoices, statements, worksheets, etc., in a unified interface. This `index.html` can be opened locally using a `file:///` URL but the directory tree can easily be copied to a web server for shared and/or remote access. Here is an example page:
+After entering the data in input files, a single command validates the input and generates the reports and home page. A `rockbooks-reports/html/index.html` file is generated that links to the reports, input documents, receipts, invoices, statements, worksheets, etc., in a unified interface. This `index.html` is intended to be opened locally using a `file:///` URL (see the security warning in [REPORTS.md](REPORTS.md) before exposing the directory tree on a web server). Here is an example page:
 
 ![sample RockBooks data home page](assets/doc-images/sample-index-html.png "Sample RockBooks Data Home Page")
 
@@ -65,15 +65,18 @@ There is no handling of end of year closings or the like; the entire set of data
 ```
 Command Line Switches:                    [rock-books version 0.13.0 at https://github.com/keithrbennett/rock_books]
 
--e   include an extra line separating transactions in the output, default: true
--i   input directory specification, default: './rockbooks-inputs'
--o   output (reports) directory specification, default: './rockbooks-reports'
--r   receipts directory, default: './receipts'
--s   run in shell mode
+-e, --[no-]extra_output_line  separate transactions with a blank line, default: true
+-h, --help                    show this help
+-i, --input_dir DIR           input directory specification, default: './rockbooks-inputs'
+-o, --output_dir DIR          output (reports) directory specification, default: './rockbooks-reports'
+-r, --receipt_dir DIR         receipts directory, default: './receipts'
+-s, --shell                   run in shell mode
+-v, --[no-]verbose            verbose mode
+    --[no-]receipts           include or disable receipt reporting and validation
 
 Commands:
 
-rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused
+rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
 w[rite_reports]           - write all reports to the output directory (see -o option)
 c[hart_of_accounts]       - chart of accounts
@@ -129,4 +132,4 @@ Bug reports and pull requests are welcome on GitHub at [https://github.com/keith
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+The gem is available as open source under the terms of the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (see [LICENSE.txt](LICENSE.txt)).

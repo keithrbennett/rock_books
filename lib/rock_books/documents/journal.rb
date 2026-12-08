@@ -18,7 +18,7 @@ module RockBooks
   # so descriptions cannot begin with a number.
   class Journal
     def self.from_file(chart_of_accounts, file)
-      new(chart_of_accounts, File.readlines(file).map(&:chomp))
+      new(chart_of_accounts, File.readlines(file).map(&:chomp), filespec: file)
     end
 
     def self.from_string(chart_of_accounts, string)
@@ -56,12 +56,16 @@ module RockBooks
     end
 
 
+    VALID_DEBIT_OR_CREDIT = %i[debit credit].freeze
+    PERMITTED_SHORT_NAME_REGEX = /\A\w[\w.-]*\z/
+
     attr_reader :short_name, :account_code, :chart_of_accounts, :date_prefix, :debit_or_credit, :doc_type,
-      :title, :entries
+      :title, :entries, :filespec
 
     # short_name is a name that will appear on reports identifying the journal from which a transaction comes
-    def initialize(chart_of_accounts, input_lines)
+    def initialize(chart_of_accounts, input_lines, filespec: nil)
       @chart_of_accounts = chart_of_accounts
+      @filespec = filespec
       @entries = []
       @date_prefix = ''
       input_lines.each_with_index do |line, linenum|
@@ -72,11 +76,13 @@ module RockBooks
 
     def parse_line(journal_entry_context)
       line = journal_entry_context.line
-      case line.strip
+      stripped = line.strip
+      file_fragment = filespec ? " in '#{filespec}'" : ''
+      case stripped
       when /^@doc_type:/
-        @doc_type = line.split(/^@doc_type:/).last.strip
-      when  /^@account_code:/
-        @account_code = line.split(/^@account_code:/).last.strip
+        @doc_type = stripped.split(/^@doc_type:/, 2).last.strip
+      when /^@account_code:/
+        @account_code = stripped.split(/^@account_code:/, 2).last.strip
 
         unless chart_of_accounts.include?(@account_code)
           raise AccountNotFoundError.new(@account_code, journal_entry_context)
@@ -86,14 +92,35 @@ module RockBooks
         @debit_or_credit ||= chart_of_accounts.debit_or_credit_for_code(@account_code)
 
       when /^@title:/
-        @title = line.split(/^@title:/).last.strip
+        @title = stripped.split(/^@title:/, 2).last.strip
       when /^@short_name:/
-        @short_name = line.split(/^@short_name:/).last.strip
+        unless entries.empty?
+          raise Error, '@short_name directive must appear before any transaction entries' \
+            "#{file_fragment} (line #{journal_entry_context.linenum})."
+        end
+
+        candidate = stripped.split(/^@short_name:/, 2).last.strip
+        unless PERMITTED_SHORT_NAME_REGEX.match?(candidate)
+          raise Error, "Journal short_name '#{candidate}'#{file_fragment} " \
+            "(line #{journal_entry_context.linenum}) must start with a word character and contain " \
+            'only letters, digits, underscores, hyphens, and periods.'
+        end
+
+        @short_name = candidate
       when /^@date_prefix:/
-        @date_prefix = line.split(/^@date_prefix:/).last.strip
+        @date_prefix = stripped.split(/^@date_prefix:/, 2).last.strip
       when /^@debit_or_credit:/
-        data = line.split(/^@debit_or_credit:/).last.strip
-        @debit_or_credit = data.to_sym
+        data = stripped.split(/^@debit_or_credit:/, 2).last.strip
+        sym = data.to_sym
+        unless VALID_DEBIT_OR_CREDIT.include?(sym)
+          raise Error, "Invalid @debit_or_credit value '#{data}'#{file_fragment} " \
+            "(line #{journal_entry_context.linenum}). Must be 'debit' or 'credit'."
+        end
+
+        @debit_or_credit = sym
+      when /\A@[A-Za-z_][\w.-]*:/
+        raise Error, "Unrecognized directive '#{stripped}'#{file_fragment} " \
+          "(line #{journal_entry_context.linenum})"
       when /^$/
         # ignore empty line
       when /^#/
@@ -102,18 +129,21 @@ module RockBooks
         entries << JournalEntryBuilder.new(journal_entry_context).build
       else # Text line(s) to be attached to the most recently parsed transaction
         unless entries.last
-          raise Error, "Entry for this description cannot be found: #{line}"
+          raise Error, "Entry for this description cannot be found#{file_fragment} " \
+            "(line #{journal_entry_context.linenum}): #{line}"
         end
 
         entries.last.description << line << "\n"
 
-        if /^Receipt:/.match(line)
-          receipt_spec = line.split(/^Receipt:/).last.strip
-          entries.last.receipts << receipt_spec
+        if /^Receipt:/.match?(stripped)
+          receipt_spec = stripped.split(/^Receipt:/, 2).last.strip
+          entries.last.receipts << receipt_spec unless receipt_spec.empty?
         end
       end
+    rescue RockBooks::Error
+      raise
     rescue
-      puts "Error occurred parsing:\n#{journal_entry_context}\n\n"
+      $stderr.puts "Error occurred parsing:\n#{journal_entry_context}\n\n"
       raise
     end
 

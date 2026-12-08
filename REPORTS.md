@@ -9,8 +9,8 @@ In order for the web links to work, it is necessary to unzip this file onto your
 ## Viewing the Data
 
 To view the generated reports and their supporting documents, you will need to open the file
-`rockbooks_reports/html/index.html`. Using a file explorer (e.g. _Explorer_ on Windows or _Finder_ on Mac)
-you can double-click `rockbook-reports`, then double-click `html`, then double-click `index.html`.
+`rockbooks-reports/html/index.html`. Using a file explorer (e.g. _Explorer_ on Windows or _Finder_ on Mac)
+you can double-click `rockbooks-reports`, then double-click `html`, then double-click `index.html`.
 This should bring up a page looking something like this:
 
 ![sample RockBooks data home page](assets/doc-images/sample-index-html.png "Sample RockBooks Data Home Page")
@@ -21,7 +21,7 @@ The generated HTML files are intended for local and individual use only. For you
 
 ## Vertical Line Spacing
 
-In order to make the transactions easier to differentiate from each other, an extra new line is added to separate them. If you prefer not to have this extra new line (for example, to print the reports to paper more compactly), you can disable it using the "-e-" command line switch.
+In order to make the transactions easier to differentiate from each other, an extra new line is added to separate them. If you prefer not to have this extra new line (for example, to print the reports to paper more compactly), you can disable it using the `--no-extra_output_line` (or `-e false`) command line switch.
 
 ## Initially Submitted Data is Not Necessarily Final
 

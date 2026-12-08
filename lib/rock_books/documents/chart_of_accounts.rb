@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'date'
 require 'stringio'
 require_relative '../types/account'
 require_relative '../types/account_type'
@@ -24,71 +25,80 @@ module RockBooks
       @filespec = filespec
       @accounts = []
       parse_lines(input_lines)
-      # TODO: Add validation for required fields.
       check_for_missing_fields
     end
 
     def check_for_missing_fields
       missing_fields = REQUIRED_FIELDS.select do |field|
-        instance_variable_get("@#{field}").nil?
+        value = instance_variable_get("@#{field}")
+        value.nil? || (value.respond_to?(:empty?) && value.empty?)
       end
 
       unless missing_fields.empty?
-        raise Error, "Chart of accounts lacks required fields: #{missing_fields.join(', ')}"
+        file_fragment = @filespec ? " in '#{@filespec}'" : ''
+        raise Error, "Chart of accounts#{file_fragment} lacks required fields: #{missing_fields.join(', ')}"
       end
     end
 
     def parse_lines(input_lines)
       input_lines.each_with_index do |line, line_num|
-        parse_line(line)
+        parse_line(line, line_num + 1)
+      rescue RockBooks::Error
+        raise
       rescue
         file_message_fragment = (@filespec ? " in file '#{@filespec}'" : '')
-        puts "Error parsing chart of accounts#{file_message_fragment}. " \
-          "Bad line is line ##{line_num}, text is:\n#{line}\n\n"
+        $stderr.puts "Error parsing chart of accounts#{file_message_fragment}. " \
+          "Bad line is line ##{line_num + 1}, text is:\n#{line}\n\n"
         raise
       end
     end
 
-    def parse_date(date_string)
-      # TODO: Add better handling for this error.
-      # begin
+    def parse_date(date_string, line_num = nil)
       Date.iso8601(date_string)
-      # rescue ArgumentError
-      #  ..
-      # end
+    rescue Date::Error
+      file_fragment = @filespec ? " in '#{@filespec}'" : ''
+      location = line_num ? " (line #{line_num})" : ''
+      raise Error, "Invalid date '#{date_string}' in chart of accounts#{file_fragment}#{location}. " \
+        'Expected YYYY-MM-DD.'
     end
 
-    def parse_line(line)
-      case line.strip
+    def parse_line(line, line_num = nil)
+      stripped = line.strip
+      file_fragment = @filespec ? " in '#{@filespec}'" : ''
+      location = line_num ? " (line #{line_num})" : ''
+      case stripped
       when /^@doc_type:/
-        @doc_type = line.split('@doc_type:').last.strip
+        @doc_type = stripped.split(/^@doc_type:/, 2).last.strip
       when /^@entity:/
-        @entity ||= line.split('@entity:').last.strip
+        @entity = stripped.split(/^@entity:/, 2).last.strip
       when /^@title:/
-        @title = line.split('@title:').last.strip
+        @title = stripped.split(/^@title:/, 2).last.strip
       when /^@start_date:/
-        @start_date = parse_date(line.split('@start_date:').last.strip)
+        @start_date = parse_date(stripped.split(/^@start_date:/, 2).last.strip, line_num)
       when /^@end_date:/
-        @end_date = parse_date(line.split('@end_date:').last.strip)
+        @end_date = parse_date(stripped.split(/^@end_date:/, 2).last.strip, line_num)
+      when /\A@[A-Za-z_][\w.-]*:/
+        raise Error, "Unrecognized directive '#{stripped}'#{file_fragment}#{location}"
       when /^$/
         # ignore empty line
       when /^#/
         # ignore comment line
       else
-        # this is an account line in the form: 101 Asset First National City Bank
-        # The regex below gets everything before the first whitespace in token 1, and the rest in token 2.
-        matcher = line.match(/^(\S+)\s+(.*)$/)
+        # this is an account line in the form: 101 A First National City Bank
+        matcher = stripped.match(/^(\S+)\s+(\S+)\s+(.+)$/)
+        unless matcher
+          raise Error, "Malformed account line in chart of accounts#{file_fragment}#{location}: #{line}"
+        end
+
         code = matcher[1]
-        rest = matcher[2]
-
-        matcher = rest.match(/^(\S+)\s+(.*)$/)
-
-        account_type_token = matcher[1]
-        account_type = AccountType.letter_to_type(account_type_token)
-
-        name = matcher[2]
-
-        accounts << Account.new(code, account_type.symbol, name)
+        account_type_token = matcher[2]
+        name = matcher[3]
+        begin
+          account_type = AccountType.letter_to_type(account_type_token)
+          accounts << Account.new(code, account_type.symbol, name)
+        rescue Error => e
+          raise Error, "#{e.message}#{file_fragment}#{location}"
+        end
       end
     end
 
@@ -147,7 +157,7 @@ module RockBooks
       elsif %i[liability equity income].include?(type)
         :credit
       else
-        raise "Unexpected type #{type} for code #{code}."
+        raise Error, "Unexpected type #{type} for code #{code}."
       end
     end
 
