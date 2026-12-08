@@ -1,0 +1,12 @@
+# Agent Instructions
+
+This is the canonical instruction file for all AI agents and models working in this repository.
+
+## Git Commit Convention
+
+When finishing code changes or when asked for a commit command:
+
+1. Write the commit message to a file (prefer the agent's scratch directory or a location outside the repository so the working tree stays clean).
+2. Provide a ready-to-run command using `git commit -F <message-file>` (for example: `git add -u && git commit -F /path/to/commit-msg.txt`).
+3. Do not run `git commit` or `git push` automatically unless explicitly asked; present the command for the user to run.
+4. Favor amending (`git commit --amend -F <message-file>`) over creating a separate commit when making small follow-up fixes or review tweaks to a recent commit that has not yet been pushed to a shared branch.
