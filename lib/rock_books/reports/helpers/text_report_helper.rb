@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../constants'
 require_relative '../../version'
 require_relative '../../errors/error'
 require_relative '../../types/account_type'
@@ -35,7 +36,7 @@ module RockBooks
     # e.g. "    117.70     tr.mileage  Travel - Mileage Allowance"
     def format_acct_amount(acct_amount)
       format('%s  %s  %s',
-        format('%9.2f', acct_amount.amount),
+        format('%9s', RockBooks.format_amount(acct_amount.amount)),
         format(account_code_format, acct_amount.code),
         context.chart_of_accounts.name_for_code(acct_amount.code))
     end
@@ -54,8 +55,8 @@ module RockBooks
     end
 
     def total_with_ok_or_discrepancy(amount)
-      status_message = (amount == 0.0) ? '(Ok)' : '(Discrepancy)'
-      format(line_item_format_string, amount, status_message, '')
+      status_message = amount.zero? ? '(Ok)' : '(Discrepancy)'
+      line_item(amount, status_message)
     end
 
     def format_multidoc_entry(entry)
@@ -80,7 +81,12 @@ module RockBooks
     end
 
     def line_item_format_string
-      @line_item_format_string ||= "%12.2f   %-#{context.chart_of_accounts.max_account_code_length}s   %s"
+      @line_item_format_string ||= "%12s   %-#{context.chart_of_accounts.max_account_code_length}s   %s"
+    end
+
+    # e.g. "     1550.00   ck   Checking"
+    def line_item(amount, code = '', name = '')
+      format(line_item_format_string, RockBooks.format_amount(amount), code, name)
     end
 
     # :asset => "Assets\n------"
@@ -120,11 +126,12 @@ module RockBooks
         fn_center:                                 method(:center),
         fn_erb_render_binding:                     ErbHelper.method(:render_binding),
         fn_erb_render_hashes:                      ErbHelper.method(:render_hashes),
+        fn_format_amount:                          RockBooks.method(:format_amount),
         fn_format_multidoc_entry:                  method(:format_multidoc_entry),
+        fn_line_item:                              method(:line_item),
         fn_section_heading:                        method(:section_heading),
         fn_total_with_ok_or_discrepancy:           method(:total_with_ok_or_discrepancy),
         generated:                                 generation_info_display_string,
-        line_item_format_string:                   line_item_format_string,
         short_name_format_string:                  SHORT_NAME_FORMAT_STRING,
         start_date:                                start_date,
       }

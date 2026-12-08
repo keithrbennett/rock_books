@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../constants'
 require_relative '../../documents/journal_entry'
 require_relative '../../types/acct_amount'
 
@@ -34,7 +35,7 @@ module RockBooks
         end_date:          context.chart_of_accounts.end_date,
         entries:           entries,
         totals:            totals,
-        grand_total:       totals.values.sum.round(2),
+        grand_total:       totals.values.sum(ZERO),
         max_acct_code_len: context.chart_of_accounts.max_account_code_length,
       }
     end

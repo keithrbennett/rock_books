@@ -17,7 +17,7 @@
 
 
 <%=   banner_line %>
-<%    total_string = "%.2f" % acct[:total]  -%>
+<%    total_string = fn_format_amount.(acct[:total])  -%>
 <%=   fn_center.("Total: #{total_string} -- #{fn_account_code_name_type_string_for_code.(acct[:code])}") %>
 <%=   banner_line %>
 

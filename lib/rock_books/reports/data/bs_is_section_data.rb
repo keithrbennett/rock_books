@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
+require_relative '../../constants'
+
 module RockBooks
   BsIsSectionData = Struct.new(:type, :context, :journals_acct_totals)
   class BsIsSectionData
     def fetch
       {
         acct_totals: totals,
-        total:       totals.map(&:last).sum.round(2),
+        total:       totals.values.sum(ZERO),
       }
     end
 
@@ -20,7 +22,7 @@ module RockBooks
       need_to_reverse_sign = %i[liability equity income].include?(type)
       if need_to_reverse_sign
         totals.keys.each do |code|
-          totals[code] = -totals[code] unless totals[code] == 0.0
+          totals[code] = -totals[code] unless totals[code].zero?
         end
       end
       totals

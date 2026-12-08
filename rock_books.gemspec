@@ -34,6 +34,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ['lib']
 
   spec.add_dependency 'amazing_print', '>= 1.4.0', '< 2'
+  spec.add_dependency 'bigdecimal', '~> 3.1'
   spec.add_dependency 'kramdown', '~> 2.4'
   spec.add_dependency 'kramdown-parser-gfm', '~> 1.1'
   spec.add_dependency 'matrix', '>= 0.4.0', '< 1'

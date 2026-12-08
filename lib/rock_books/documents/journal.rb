@@ -4,6 +4,7 @@ require 'date'
 require 'json'
 require 'yaml'
 
+require_relative '../constants'
 require_relative '../errors/account_not_found_error'
 require_relative '../types/acct_amount'
 require_relative '../types/journal_entry_context'
@@ -152,7 +153,7 @@ module RockBooks
     end
 
     def totals_by_account
-      acct_amounts.each_with_object(Hash.new(0)) { |aa, totals| totals[aa.code] += aa.amount }
+      acct_amounts.each_with_object(Hash.new(ZERO)) { |aa, totals| totals[aa.code] += aa.amount }
     end
 
     def total_amount
@@ -179,7 +180,7 @@ module RockBooks
       }
     end
 
-    def to_json(*_args) = to_h.to_json
+    def to_json(*) = to_h.to_json(*)
     def to_yaml = to_h.to_yaml
 
     def ==(other)

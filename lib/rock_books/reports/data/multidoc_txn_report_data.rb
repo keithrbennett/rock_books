@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../constants'
 require_relative '../../documents/journal'
 require_relative '../../documents/journal_entry'
 
@@ -18,7 +19,7 @@ module RockBooks
         journals:    context.journals,
         entries:     entries,
         totals:      totals,
-        grand_total: totals.values.sum.round(2),
+        grand_total: totals.values.sum(ZERO),
       }
     end
 

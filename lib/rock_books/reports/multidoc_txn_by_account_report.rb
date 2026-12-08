@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../constants'
 require_relative '../documents/chart_of_accounts'
 require_relative 'helpers/erb_helper'
 require_relative 'helpers/text_report_helper'
@@ -21,7 +22,7 @@ module RockBooks
 
     def account_total_line(account_code, account_total)
       account_name = context.chart_of_accounts.name_for_code(account_code)
-      format('%.2f  Total for account: %s - %s', account_total, account_code, account_name)
+      "#{RockBooks.format_amount(account_total)}  Total for account: #{account_code} - #{account_name}"
     end
 
     def generate

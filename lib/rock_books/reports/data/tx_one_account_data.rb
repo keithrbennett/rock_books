@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../constants'
 require_relative '../../documents/journal'
 require_relative '../../filters/journal_entry_filters'
 require_relative '../helpers/text_report_helper'
@@ -29,7 +30,7 @@ module RockBooks
         entries:        entries,
         total:          account_total,
         totals:         totals,
-        grand_total:    totals.values.sum.round(2),
+        grand_total:    totals.values.sum(ZERO),
       }
     end
   end

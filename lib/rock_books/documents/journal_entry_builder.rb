@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../constants'
 require_relative '../errors/incorrect_sequence_error'
 require_relative '../errors/transaction_not_balanced_error'
 require_relative '../types/acct_amount'
@@ -31,10 +32,29 @@ module RockBooks
       end
     end
 
-    def convert_amounts_to_floats(tokens)
-      (1...tokens.size).step(2) do |amount_index|
-        tokens[amount_index] = Float(tokens[amount_index])
+    # Converts the amount tokens (odd-numbered positions) in place to BigDecimal.
+    # The tokens are left untouched if any amount is invalid.
+    # USD amounts are only ever added and negated, so any amount with fractional cents is a data entry error.
+    def convert_amounts_to_decimals(tokens, date)
+      amount_indexes = (1...tokens.size).step(2).to_a
+      decimals = amount_indexes.map do |amount_index|
+        amount_string = tokens[amount_index]
+        raise ArgumentError unless PLAIN_DECIMAL_REGEX.match?(amount_string)
+
+        RockBooks.to_decimal(amount_string)
+      rescue ArgumentError
+        raise Error, "Amount conversion or other parse error for #{date}, #{tokens}" \
+          "#{journal_entry_context.file_fragment} (line #{linenum})."
       end
+
+      sub_cent_position = decimals.index { |decimal| decimal.round(2) != decimal }
+      if sub_cent_position
+        raise Error, "Amount '#{tokens[amount_indexes[sub_cent_position]]}' has more than 2 decimal places " \
+          "for #{date}" \
+          "#{journal_entry_context.file_fragment} (line #{linenum})."
+      end
+
+      amount_indexes.zip(decimals).each { |amount_index, decimal| tokens[amount_index] = decimal }
     end
 
     def general_journal?
@@ -100,13 +120,8 @@ module RockBooks
 
       validate_acct_amount_token_array_size(tokens)
 
-      # Tokens in the odd numbered positions are dollar amounts that need to be converted from string to float.
-      begin
-        convert_amounts_to_floats(tokens)
-      rescue ArgumentError
-        raise Error, "Float conversion or other parse error for #{date}, #{tokens}" \
-          "#{journal_entry_context.file_fragment} (line #{linenum})."
-      end
+      # Tokens in the odd numbered positions are dollar amounts that need to be converted to BigDecimal.
+      convert_amounts_to_decimals(tokens, date)
 
       unless general_journal?
         # As a convenience, all normal journal amounts are entered as positive numbers.
@@ -119,8 +134,8 @@ module RockBooks
     end
 
     def validate_transaction_is_balanced(acct_amounts)
-      sum = acct_amounts.map(&:amount).sum.round(4)
-      unless sum == 0.0
+      sum = acct_amounts.sum(ZERO, &:amount)
+      unless sum.zero?
         raise TransactionNotBalancedError.new(sum, journal_entry_context)
       end
     end
