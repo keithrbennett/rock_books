@@ -64,8 +64,13 @@ module RockBooks
       data = "@account_code: #{account_code}\n2018-05-13 333.33  loan.to.sh"
       journal = described_class.from_string(chart_of_accounts, data)
 
-      parsed_code = JSON.parse(journal.to_json)['account_code']
-      expect(parsed_code).to eq(account_code)
+      parsed = JSON.parse(journal.to_json)
+      expect(parsed['account_code']).to eq(account_code)
+      expect(parsed['entries'].first['date']).to eq('2018-05-13')
+      expect(parsed['entries'].first['acct_amounts']).to eq([
+        { 'date' => '2018-05-13', 'code' => account_code, 'amount' => '-333.33' },
+        { 'date' => '2018-05-13', 'code' => 'loan.to.sh', 'amount' => '333.33' },
+      ])
     end
 
     it 'can produce YAML which can then be parsed and entries contain the expected values' do
@@ -76,7 +81,8 @@ module RockBooks
 
       journal = described_class.from_string(chart_of_accounts, data)
       parsed_journal = YAML.load(journal.to_yaml,
-        permitted_classes: [RockBooks::JournalEntry, RockBooks::AcctAmount, Date, Symbol], aliases: true)
+        permitted_classes: [RockBooks::JournalEntry, RockBooks::AcctAmount, BigDecimal, Date, Symbol],
+        aliases:           true)
 
       parsed_journal_code = parsed_journal[:account_code]
       expect(parsed_journal_code).to eq(acct_code1)
@@ -143,10 +149,23 @@ module RockBooks
       end.to raise_error(AccountNotFoundError)
     end
 
-    it 'returns the correct transaction total of zero' do
-      data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n01  1.00  ship.exp\n"
+    it 'totals exactly without float drift and rejects sub-cent amounts' do
+      data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n01  0.30  ship.exp  0.10  supplies  0.20\n"
       journal = described_class.from_string(chart_of_accounts, data)
-      expect(journal.total_amount).to eq(0)
+      expect(journal.total_amount).to eq(BigDecimal('0'))
+      expect(journal.total_amount).to be_a(BigDecimal)
+      expect(journal.entries.first.balanced?).to be true
+
+      # Ten 0.10 entries sum to exactly 1.00; with Floats they sum to 0.9999999999999999.
+      ten_dimes = "@account_code: ck.hsbc\n" + ("2018-05-01  0.10  supplies\n" * 10)
+      ten_dimes_journal = described_class.from_string(chart_of_accounts, ten_dimes)
+      supplies_total = JournalEntry.total_for_code(ten_dimes_journal.entries, 'supplies')
+      expect(supplies_total).to eql(BigDecimal('1.00'))
+      expect(Array.new(10, 0.1).reduce(:+)).not_to eq(1.0) # the drift that BigDecimal avoids
+
+      sub_cent = "@account_code: ck.hsbc\n2018-05-01  0.30  ship.exp  0.10  supplies  0.20001\n"
+      expect { described_class.from_string(chart_of_accounts, sub_cent) }
+        .to raise_error(RockBooks::Error, /Amount '0\.20001' has more than 2 decimal places.*line 2/)
     end
 
     it 'raises the correct negative error when an unbalanced transaction is specified in debit journal' do

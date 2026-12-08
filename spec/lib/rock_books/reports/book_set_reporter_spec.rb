@@ -49,6 +49,20 @@ RSpec.describe RockBooks::BookSetReporter do
       balance_sheet_txt = File.read(File.join(output_dir, 'txt', 'balance_sheet.txt'))
       expect(balance_sheet_txt).to include('Balance Sheet')
       expect(balance_sheet_txt).to include('XYZ Consulting, Inc.')
+
+      # The generated text reports (including all amount and total formatting) must match the
+      # tracked sample reports, apart from the generation timestamp and version (checked separately).
+      # If an intentional output change makes this fail, regenerate sample_data/minimal/rockbooks-reports.
+      expect(balance_sheet_txt).to include("by RockBooks version #{RockBooks::VERSION}")
+      normalize = ->(text) { text.gsub(/^\s*(Generated at|by RockBooks version) .*$/, '') }
+      expected_dir = File.join(sample_input_dir, '..', 'rockbooks-reports', 'txt')
+      expected_files = Dir.glob('**/*.txt', base: expected_dir).sort
+      expect(Dir.glob('**/*.txt', base: File.join(output_dir, 'txt')).sort).to eq(expected_files)
+      expected_files.each do |file|
+        actual = normalize.(File.read(File.join(output_dir, 'txt', file)))
+        expected = normalize.(File.read(File.join(expected_dir, file)))
+        expect(actual).to eq(expected), "#{file} differs from the tracked sample report"
+      end
     end
   end
 

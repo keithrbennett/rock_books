@@ -62,14 +62,44 @@ module RockBooks
       end
     end
 
-    it 'raises clear errors for missing @account_code, bad float, and bad date format' do
+    it 'raises clear errors for missing @account_code, non-numeric amount, and bad date format' do
       no_acct_journal = Journal.from_string(Samples.chart_of_accounts, "@short_name: noacct\n")
       no_acct_builder = described_class.new(JournalEntryContext.new(no_acct_journal, 1,
         "#{test_date} 5.00 701"))
       expect { no_acct_builder.build }.to raise_error(RockBooks::Error, /@account_code/)
 
-      bad_float_builder = create_journal_entry_builder("#{test_date}  not_a_num  701")
-      expect { bad_float_builder.build }.to raise_error(RockBooks::Error, /Float conversion/)
+      bad_amount_builder = create_journal_entry_builder("#{test_date}  not_a_num  701")
+      expect { bad_amount_builder.build }.to raise_error(RockBooks::Error, /Amount conversion/)
+
+      # Valid amounts before the bad one are shown as originally entered, not in BigDecimal notation.
+      # (An even token count is needed to get past the token sequence check to amount conversion.)
+      later_bad_amount_builder = create_journal_entry_builder("#{test_date}  5.00  701  1.00  702  oops")
+      expect { later_bad_amount_builder.build }.to raise_error(RockBooks::Error, /Amount conversion/) do |err|
+        expect(err).not_to be_a(IncorrectSequenceError)
+        expect(err.message).to include('"5.00"', '"1.00"', '"oops"')
+        expect(err.message).not_to include('0.5e1', '0.1e1')
+      end
+
+      %w[1e2 1e100000 1_000 0x10 1. .5 1,000].each do |amount|
+        builder = create_journal_entry_builder("#{test_date}  #{amount}  701")
+        expect { builder.build }.to raise_error(RockBooks::Error, /Amount conversion/), amount
+      end
+      expect(create_journal_entry_builder("#{test_date}  +5.00  701").build.acct_amounts.last.amount)
+        .to eq(BigDecimal('5'))
+
+      sub_cent_builder = create_journal_entry_builder("#{test_date}  1.005  701")
+      expect { sub_cent_builder.build }
+        .to raise_error(RockBooks::Error, /Amount '1\.005' has more than 2 decimal places/)
+
+      trailing_zero_builder = create_journal_entry_builder("#{test_date}  1.250  701")
+      trailing_zero_amounts = trailing_zero_builder.build.acct_amounts.map { |aa| aa.amount.abs }
+      expect(trailing_zero_amounts).to all(eq(BigDecimal('1.25')))
+
+      nan_builder = create_journal_entry_builder("#{test_date}  NaN  701")
+      expect { nan_builder.build }.to raise_error(RockBooks::Error, /Amount conversion/)
+
+      inf_builder = create_journal_entry_builder("#{test_date}  Infinity  701")
+      expect { inf_builder.build }.to raise_error(RockBooks::Error, /Amount conversion/)
 
       bad_date_len_builder = create_journal_entry_builder('2018-5-1  5.00  701')
       expect { bad_date_len_builder.build }

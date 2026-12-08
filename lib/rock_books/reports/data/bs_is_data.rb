@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../../constants'
 require_relative 'bs_is_section_data'
 require_relative '../../filters/journal_entry_filters'
 require_relative '../../documents/journal'
@@ -23,7 +24,7 @@ module RockBooks
     end
 
     def grand_total(sections)
-      (sections[:asset][:total] - sections[:liability][:total] - sections[:equity][:total]).round(2)
+      sections[:asset][:total] - sections[:liability][:total] - sections[:equity][:total]
     end
 
     def bal_sheet_data
@@ -43,9 +44,8 @@ module RockBooks
     def inc_stat_data
       income_section_data = section_data(:income)
       expense_section_data = section_data(:expense)
-      net_income = (income_section_data[:acct_totals].values.sum.round(2) -
-          expense_section_data[:acct_totals].values.sum.round(2)
-                   ).round(2)
+      net_income = income_section_data[:acct_totals].values.sum(ZERO) -
+        expense_section_data[:acct_totals].values.sum(ZERO)
 
       {
         start_date: start_date,

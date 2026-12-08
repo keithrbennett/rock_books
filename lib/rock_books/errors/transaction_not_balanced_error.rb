@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../constants'
 require_relative 'error'
 
 module RockBooks
@@ -7,14 +8,14 @@ module RockBooks
     attr_reader :discrepancy, :journal_entry_context
 
     def initialize(discrepancy, journal_entry_context)
-      @discrepancy = discrepancy
+      @discrepancy = RockBooks.to_decimal(discrepancy)
       @journal_entry_context = journal_entry_context
       super(to_s)
     end
 
     def to_s
-      amount_string = format('%0.2f', discrepancy)
-      "Transaction not balanced; discrepancy is #{amount_string}. Context: #{journal_entry_context}"
+      "Transaction not balanced; discrepancy is #{RockBooks.format_amount(discrepancy)}. " \
+        "Context: #{journal_entry_context}"
     end
   end
 end

@@ -1,7 +1,7 @@
 <%= banner_line %>
 <%= fn_center.(entity || 'Unspecified Entity') %>
 <%= fn_center.("Transactions for Account #{account_string}") %>
-<%= fn_center.(sprintf("Total: %.2f", total)) %>
+<%= fn_center.("Total: #{fn_format_amount.(total)}") %>
 <%= fn_center.(accounting_period) %>
 
 <%= fn_center.(generated) %>

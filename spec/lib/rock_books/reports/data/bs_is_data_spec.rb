@@ -67,6 +67,8 @@ RSpec.describe RockBooks::BsIsData do
       expect(data[:sections][:equity][:total]).to eq(1000.0)
       # Assets (1550) - Liabilities (200) - Equity (1000) == Net Income (350)
       expect(data[:grand_total]).to eq(350.0)
+      totals = %i[asset liability equity].map { |type| data[:sections][type][:total] } + [data[:grand_total]]
+      expect(totals).to all(be_a(BigDecimal))
     end
   end
 
@@ -79,6 +81,8 @@ RSpec.describe RockBooks::BsIsData do
       expect(data[:sections][:income][:total]).to eq(500.0)
       expect(data[:sections][:expense][:total]).to eq(150.0)
       expect(data[:net_income]).to eq(350.0)
+      totals = %i[income expense].map { |type| data[:sections][type][:total] } + [data[:net_income]]
+      expect(totals).to all(be_a(BigDecimal))
     end
   end
 end

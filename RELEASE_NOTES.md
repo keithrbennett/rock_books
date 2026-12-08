@@ -5,6 +5,7 @@
 ### v0.13.0 (Unreleased)
 
 * Add standalone `mkdown2pdf` CLI for rendering Markdown files to PDF and HTML.
+* Migrate monetary amounts from `Float` to exact `BigDecimal` arithmetic (removing float-rounding tolerance hacks and unifying balance checks), and format report amounts from `BigDecimal` rather than via `Float`.
 * Fix core accounting and reporting bugs (`BookSet#all_reports` arity, `BookSetLoader` and `Journal.acct_amounts_in_documents` `NameError`s, `JournalReport` dropping the first leg of 2-line general journal entries, `ReceiptsReportData` unused-receipt scan root and path containment, `--no-receipts` handling during report generation).
 * HTML-escape report bodies, metadata comments, and index page content; anchor and URL-encode `Receipt:` / `Invoice:` hyperlinks.
 * Subclass all custom errors from `RockBooks::Error` and include file paths (and 1-based line numbers for parse errors) in validation errors.
@@ -16,6 +17,16 @@
   * Removed the unused `:journal_entry_context` member from `AcctAmount` and the unused `os` runtime dependency.
   * Aligned gemspec and README license metadata to Apache-2.0 (matching `LICENSE.txt`).
   * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).
+  * Monetary amounts are now `BigDecimal`:
+    * Journal entries must balance exactly, with no `.round(4)` float tolerance. Since journal amounts are now limited to whole cents (see below), any remaining imbalance raises `TransactionNotBalancedError`.
+    * Amounts with more than 2 decimal places (e.g., `1.005`) are rejected with a parse error, since USD amounts are only added and negated and fractional cents can only be data entry errors. Trailing zeros (e.g., `1.250`) are still accepted.
+    * YAML dumps (e.g., `Journal#to_yaml`) now contain `!ruby/object:BigDecimal` amounts, so `YAML.safe_load` / `YAML.load` must include `BigDecimal` in `permitted_classes`. Older dumps with `Float` amounts still load and are converted to `BigDecimal` by `AcctAmount`.
+    * JSON output (`Journal#to_json`) now serializes entries as JSON objects (previously each entry was an opaque `Struct#to_s` string), with dates as `YYYY-MM-DD` strings and amounts as exact decimal strings such as `"12.34"` rather than as numbers.
+    * Report data hashes (e.g., from `BsIsData`, `JournalData`) now contain `BigDecimal` amounts, which the `json` library serializes as strings in scientific notation (e.g., `"0.13e5"`) rather than as numbers. Use `RockBooks.format_amount` (or `BigDecimal#to_s('F')`) to produce plain decimal strings.
+    * Likewise, `inspect`, `p`, and `pp` output of `AcctAmount`s and journal entries (e.g., from the shell's `aaa` command) shows amounts in `BigDecimal` notation, such as `amount=-0.1234e2` for `-12.34`.
+    * Journal amounts must be plain decimal numbers (optional sign, digits, optional decimal point and digits). Exponent (`1e2`), underscore (`1_000`), hexadecimal (`0x10`), and leading- or trailing-point (`.5`, `5.`) forms, previously accepted by `Float()`, are now rejected.
+  * Adds a runtime dependency on `bigdecimal ~> 3.1` (the range compatible with `prawn`'s `ttfunk` dependency). If no `bigdecimal` is active yet when `rock_books` is loaded, it activates `~> 3.1` explicitly (when installed), so that loading without Bundler works. If only `bigdecimal` 4.x is installed, it is used instead, and only loading `prawn` fails. Because that activation happens when any RockBooks file is first required (not only report or PDF code), a host program that loads RockBooks without Bundler before activating `bigdecimal` itself is then limited to `~> 3.1`; a later `gem 'bigdecimal', '>= 4'` raises `Gem::LoadError`. Such programs should use Bundler, or activate their `bigdecimal` before requiring RockBooks. A program that has already activated `bigdecimal` 4.x can still require individual non-report files (e.g., `rock_books/documents/journal`), but anything that loads `prawn`, including `require 'rock_books'` itself, will fail with a version conflict.
+  * Programmatic callers passing `Float` amounts (e.g., to `AcctAmount.new`) get the Float's shortest decimal representation, including any binary error it already has (`0.1 + 0.2` becomes `0.30000000000000004`); pass `String`, `Integer`, or `BigDecimal` amounts for exact values.
 
 
 ### v0.12.0

@@ -150,6 +150,11 @@ automatically prepended. So, for example, a journal might contain the following 
 All date strings must use the format `YYYY-MM-DD`, because that's what will be expected
 by the application when it converts the date strings into numeric dates.
 
+Amounts are plain decimal numbers (an optional sign, digits, and an optional decimal point
+followed by digits) in whole cents, such as `123.45`, `37.5`, `-495.00`, or `1.250`.
+Amounts with fractional cents (e.g. `1.005`) are rejected as data entry errors, as are exponent
+(`1e2`), underscore (`1_000`), and hexadecimal (`0x10`) forms. Each transaction's amounts must balance exactly.
+
 
 
 ### Chart of Accounts
