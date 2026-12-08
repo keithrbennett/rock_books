@@ -1,7 +1,11 @@
 --------------------------------------------------------------------------------
                               XYZ Consulting, Inc.
                   Income Statement -- 2018-01-01 to 2018-12-31
+
+        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                          by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
+
 
 
 Income
@@ -9,7 +13,7 @@ Income
 
     10000.00   sls.cons        Sales - Consulting
 ------------
-    10000.00
+    10000.00                   
 
 
 Expenses
@@ -24,7 +28,11 @@ Expenses
       117.70   tr.mileage      Travel - Mileage Allowance
       495.00   tr.perdiem.mi   Travel - Per Diem (Meals and Incidentals)
 ------------
-     3019.95
+     3019.95                   
 
-     6980.05    Net Income
+
+
+Net Income
+
+     6980.05                   
 ============

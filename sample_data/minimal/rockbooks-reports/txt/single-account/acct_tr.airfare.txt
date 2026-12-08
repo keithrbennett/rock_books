@@ -2,11 +2,15 @@
                               XYZ Consulting, Inc.
       Transactions for Account tr.airfare -- Travel - Air Fares  (Expense)
                                  Total: 300.00
+                            2018-01-01 to 2018-12-31
+
+        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                          by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
 
 
-2018-01-08           general   300.00     tr.airfare  Travel - Air Fares
-                              -300.00     loan.to.sh  Loan Payable to Shareholder
+2018-01-08           general     300.00     tr.airfare  Travel - Air Fares
+                                -300.00     loan.to.sh  Loan Payable to Shareholder
 Phoenix conference air ticket paid on personal credit card
 
 
@@ -16,4 +20,6 @@ Totals
      -300.00   loan.to.sh      Loan Payable to Shareholder
       300.00   tr.airfare      Travel - Air Fares
 ------------
-        0.00
+        0.00   (Ok)            
+
+

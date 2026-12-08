@@ -2,7 +2,12 @@
                               XYZ Consulting, Inc.
                Transactions for Account paypal -- Paypal  (Asset)
                                   Total: 0.00
+                            2018-01-01 to 2018-12-31
+
+        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                          by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
+
 
 
 There were no transactions for this account.

@@ -38,6 +38,12 @@
 
       .lower_button_width {
           min-width: 100px;
+          margin-right: 16px;
+      }
+
+      .section-row {
+          display: flex;
+          align-items: center;
       }
     </style>
   </head>
@@ -92,21 +98,11 @@
       target_id = href.delete_prefix('#')
       %Q{
     <br /><br />
-    <div class="collapsible-heading">
-      <div class="container-fluid">
-        <div class="row">
-
-          <div class="col-sm-2">
-            <a class="btn btn-primary lower_button_width" data-toggle="collapse" href="#{ERB::Util.html_escape(href)}" role="button" aria-expanded="false" aria-controls="#{ERB::Util.html_escape(target_id)}">
-              +/-
-            </a>
-          </div>
-
-          <div class="col-sm-10">
-            <h2 style="margin: 0px;">#{ERB::Util.html_escape(caption)}</h2>
-          </div>
-        </div>
-      </div>
+    <div class="collapsible-heading section-row">
+      <a class="btn btn-primary lower_button_width" data-toggle="collapse" href="#{ERB::Util.html_escape(href)}" role="button" aria-expanded="false" aria-controls="#{ERB::Util.html_escape(target_id)}">
+        +/-
+      </a>
+      <h2 style="margin: 0px;">#{ERB::Util.html_escape(caption)}</h2>
     </div>
     } end %>
 
@@ -165,19 +161,11 @@
 
     <br /><br />
 
-    <div class="container-fluid">
-      <div class="row">
-
-        <div class="col-sm-2">
-          <a class="btn btn-primary lower_button_width" href="../..">
-            Browse
-          </a>
-        </div>
-
-        <div class="col-sm-10">
-          <h2 style="margin: 0px;">Browse All Data Files</h2>
-        </div>
-      </div>
+    <div class="section-row">
+      <a class="btn btn-primary lower_button_width" href="../..">
+        Browse
+      </a>
+      <h2 style="margin: 0px;">Browse All Data Files</h2>
     </div>
   </body>
 </html>

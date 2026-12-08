@@ -2,11 +2,15 @@
                               XYZ Consulting, Inc.
         Transactions for Account conf.fees -- Conference Fees  (Expense)
                                  Total: 500.00
+                            2018-01-01 to 2018-12-31
+
+        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                          by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
 
 
-2018-01-06         hsbc_visa  -500.00   cc.hsbc.visa  Visa Credit Card
-                               500.00      conf.fees  Conference Fees
+2018-01-06         hsbc_visa    -500.00   cc.hsbc.visa  Visa Credit Card
+                                 500.00      conf.fees  Conference Fees
 Phoenix conference registration fee
 Receipt: 01/2018-01-06-phoenix-conference-registration.pdf
 
@@ -17,4 +21,6 @@ Totals
      -500.00   cc.hsbc.visa    Visa Credit Card
       500.00   conf.fees       Conference Fees
 ------------
-        0.00
+        0.00   (Ok)            
+
+

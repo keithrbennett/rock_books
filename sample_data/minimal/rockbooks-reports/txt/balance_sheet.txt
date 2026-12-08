@@ -1,7 +1,11 @@
 --------------------------------------------------------------------------------
                               XYZ Consulting, Inc.
                    Balance Sheet for Period Ending 2018-12-31
+
+        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                          by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
+
 
 
 Assets
@@ -9,7 +13,7 @@ Assets
 
     13000.00   ck.hsbc         HSBC Checking
 ------------
-    13000.00
+    13000.00                   
 
 
 Liabilities
@@ -18,7 +22,7 @@ Liabilities
       107.25   cc.hsbc.visa    Visa Credit Card
       912.70   loan.to.sh      Loan Payable to Shareholder
 ------------
-     1019.95
+     1019.95                   
 
 
 Equity
@@ -26,7 +30,11 @@ Equity
 
      5000.00   own.equity      Owner's Equity
 ------------
-     5000.00
+     5000.00                   
 
-     6980.05    Assets - (Liabilities + Equity)
+
+
+Assets - (Liabilities + Equity)
+
+     6980.05   (Discrepancy)   
 ============

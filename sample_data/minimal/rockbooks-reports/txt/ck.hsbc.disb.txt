@@ -1,17 +1,28 @@
 --------------------------------------------------------------------------------
                               XYZ Consulting, Inc.
                    HSBC Checking Disbursements Journal - 2018
-               Transactions for Account #ck.hsbc -- HSBC Checking
+                            2018-01-01 to 2018-12-31
+
+                        Account: HSBC Checking (ck.hsbc)
+                        Journal Short Name: ck.hsbc.disb
+    Amounts shown are debits to specified accounts (negate for ck.hsbc.disb)
+
+        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                          by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
 
 
-2018-01-01    5000.00        ck.hsbc  HSBC Checking
+2018-01-01   -5000.00     own.equity  Owner's Equity
 Initial Deposit from Shareholder
 
-2018-01-05   -2000.00        ck.hsbc  HSBC Checking
 
-2018-01-07   10000.00        ck.hsbc  HSBC Checking
+2018-01-05    2000.00   cc.hsbc.visa  Visa Credit Card
+
+
+2018-01-07  -10000.00       sls.cons  Sales - Consulting
 Invoice #437, Dec. 2017 work, ABC, Inc.
+
+
 
 Totals
 ------
@@ -21,4 +32,6 @@ Totals
     -5000.00   own.equity      Owner's Equity
    -10000.00   sls.cons        Sales - Consulting
 ------------
-        0.00
+        0.00   (Ok)            
+
+
