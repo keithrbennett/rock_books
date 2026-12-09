@@ -161,7 +161,6 @@ module RockBooks
       ten_dimes_journal = described_class.from_string(chart_of_accounts, ten_dimes)
       supplies_total = JournalEntry.total_for_code(ten_dimes_journal.entries, 'supplies')
       expect(supplies_total).to eql(BigDecimal('1.00'))
-      expect(Array.new(10, 0.1).reduce(:+)).not_to eq(1.0) # the drift that BigDecimal avoids
 
       sub_cent = "@account_code: ck.hsbc\n2018-05-01  0.30  ship.exp  0.10  supplies  0.20001\n"
       expect { described_class.from_string(chart_of_accounts, sub_cent) }
@@ -173,7 +172,7 @@ module RockBooks
         "@debit_or_credit: debit\n01  100.00  ship.exp  10.00\n"
       create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
-        expect(error.discrepancy).to eq(-90.0)
+        expect(error.discrepancy).to eql(BigDecimal('-90'))
       end
     end
 
@@ -182,7 +181,7 @@ module RockBooks
         "@debit_or_credit: credit\n01  100.00  ship.exp  10.00\n"
       create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
-        expect(error.discrepancy).to eq(90.0)
+        expect(error.discrepancy).to eql(BigDecimal('90'))
       end
     end
 
