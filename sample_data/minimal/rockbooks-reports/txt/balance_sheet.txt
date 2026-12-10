@@ -2,7 +2,7 @@
                               XYZ Consulting, Inc.
                    Balance Sheet for Period Ending 2018-12-31
 
-        Generated at 2026-12-10 21:15:30 +0800 (2026-12-10 13:15:30 UTC)
+                      Generated at 2019-01-01 00:00:00 UTC
                           by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
 

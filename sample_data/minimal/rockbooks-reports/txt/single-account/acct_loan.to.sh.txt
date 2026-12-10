@@ -4,7 +4,7 @@ Transactions for Account loan.to.sh -- Loan Payable to Shareholder  (Liability)
                                  Total: -912.70
                             2018-01-01 to 2018-12-31
 
-        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+                      Generated at 2019-01-01 00:00:00 UTC
                           by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
 
