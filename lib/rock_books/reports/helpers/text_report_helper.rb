@@ -109,8 +109,8 @@ module RockBooks
 
     # e.g. "Generated at 2021-01-09 18:22:18 by RockBooks version 0.7.1"
     def generation_info_display_string
-      now = Time.now
-      timestamp = "#{now} (#{now.utc})"
+      now = context.report_time
+      timestamp = now.utc? ? now.to_s : "#{now} (#{now.utc})"
       center("Generated at #{timestamp}") + "\n" + center("by RockBooks version #{RockBooks::VERSION}")
     end
 

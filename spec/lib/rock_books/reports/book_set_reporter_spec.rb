@@ -70,6 +70,44 @@ RSpec.describe RockBooks::BookSetReporter do
     end
   end
 
+  it 'produces byte-identical reports on every run when the report time is set' do
+    Dir.mktmpdir do |base_dir|
+      output_dirs = %w[run1 run2].map { |name| File.join(base_dir, name) }
+      output_dirs.each do |output_dir|
+        run_options = OpenStruct.new(
+          input_dir:         sample_input_dir,
+          output_dir:        output_dir,
+          receipt_dir:       sample_receipt_dir,
+          extra_output_line: true,
+          do_receipts:       true
+        )
+        book_set = RockBooks::BookSetLoader.load(run_options)
+        report_time = Time.utc(2019, 1, 1) # as in bin/regenerate-sample-reports
+        suppress_io { described_class.new(book_set, report_time: report_time).generate }
+      end
+
+      balance_sheet_txt = File.read(File.join(output_dirs.first, 'txt', 'balance_sheet.txt'))
+      expect(balance_sheet_txt).to include('Generated at 2019-01-01 00:00:00 UTC')
+      expect(balance_sheet_txt).not_to include('UTC (')
+
+      list_files = ->(dir) { Dir.glob('**/*', base: dir).reject { |f| File.directory?(File.join(dir, f)) } }
+      files = list_files.(output_dirs.first)
+      expect(files).to include('pdf/balance_sheet.pdf', 'html/index.html')
+      expect(list_files.(output_dirs.last)).to match_array(files)
+      files.each do |file|
+        contents = output_dirs.map { |dir| File.binread(File.join(dir, file)) }
+        expect(contents.first).to eq(contents.last), "#{file} differs between runs"
+      end
+    end
+  end
+
+  it 'records the current time as the report time by default, once for all reports' do
+    run_options = OpenStruct.new(input_dir: sample_input_dir, extra_output_line: true, do_receipts: false)
+    context = described_class.new(RockBooks::BookSetLoader.load(run_options)).context
+    expect(context.report_time).to be_within(5).of(Time.now)
+    expect(context.report_time).to equal(context.report_time)
+  end
+
   it 'formats split journal entries with descriptions in JournalReport' do
     chart = RockBooks::ChartOfAccounts.from_string(<<~CHART)
       @doc_type: chart_of_accounts

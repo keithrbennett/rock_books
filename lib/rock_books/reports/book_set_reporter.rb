@@ -39,11 +39,11 @@ module RockBooks
       'JetBrainsMono-Medium.ttf'))
 
 
-    def initialize(book_set, filter = nil)
+    def initialize(book_set, filter = nil, report_time: Time.now)
       @book_set = book_set
       @output_dir = run_options.output_dir
       @filter = filter
-      @context = ReportContext.new(book_set)
+      @context = ReportContext.new(book_set, report_time: report_time)
       @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: report_count + 2)
     end
 
@@ -175,7 +175,7 @@ module RockBooks
       {
         RBCreator:      "RockBooks v#{VERSION} (#{PROJECT_URL})",
         RBEntity:       context.entity,
-        RBCreated:      Time.now.to_s,
+        RBCreated:      context.report_time.to_s,
         RBDocumentCode: doc_short_name.to_s,
       }
     end
