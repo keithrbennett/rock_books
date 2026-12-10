@@ -12,12 +12,11 @@
 <%   section_data[:acct_totals].each do |code, amount| -%>
 <%=    fn_line_item.(amount, code, fn_acct_name.(code)) %>
 <%   end -%>
+<%   current_period_retained_earnings = section_data[:current_period_retained_earnings] -%>
+<%   if current_period_retained_earnings&.nonzero? -%>
+<%=    fn_line_item.(current_period_retained_earnings, '', current_period_retained_earnings_label) %>
+<%   end -%>
 ------------
 <%= fn_line_item.(section_data[:total]) %>
-<% end %>
-
-
-Assets - (Liabilities + Equity)
-
-<%= fn_total_with_ok_or_discrepancy.(grand_total)  %>
+<% end -%>
 ============

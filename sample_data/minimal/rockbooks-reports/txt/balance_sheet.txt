@@ -2,7 +2,7 @@
                               XYZ Consulting, Inc.
                    Balance Sheet for Period Ending 2018-12-31
 
-        Generated at 2026-12-08 20:22:16 +0800 (2026-12-08 12:22:16 UTC)
+        Generated at 2026-12-10 21:15:30 +0800 (2026-12-10 13:15:30 UTC)
                           by RockBooks version 0.13.0
 --------------------------------------------------------------------------------
 
@@ -29,12 +29,7 @@ Equity
 ------
 
      5000.00   own.equity      Owner's Equity
+     6980.05                   Current Period Retained Earnings (Tentative)
 ------------
-     5000.00                   
-
-
-
-Assets - (Liabilities + Equity)
-
-     6980.05   (Discrepancy)   
+    11980.05                   
 ============

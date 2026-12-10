@@ -24,6 +24,7 @@ module RockBooks
     def initialize(input_lines, filespec = nil)
       @filespec = filespec
       @accounts = []
+      @account_line_nums = {}
       parse_lines(input_lines)
       check_for_missing_fields
     end
@@ -93,9 +94,17 @@ module RockBooks
         code = matcher[1]
         account_type_token = matcher[2]
         name = matcher[3]
+        if include?(code)
+          first_line_num = @account_line_nums[code]
+          first_location = first_line_num ? "; first defined on line #{first_line_num}" : ''
+          raise Error, "Duplicate account code '#{code}' in chart of accounts" \
+            "#{file_fragment}#{location}#{first_location}"
+        end
+
         begin
           account_type = AccountType.letter_to_type(account_type_token)
           accounts << Account.new(code, account_type.symbol, name)
+          @account_line_nums[code] = line_num
         rescue Error => e
           raise Error, "#{e.message}#{file_fragment}#{location}"
         end

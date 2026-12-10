@@ -58,7 +58,7 @@ Instead of a web interface, data input is done in plain text files. This isn't a
 
 #### The Accounting Period
 
-There is no handling of end of year closings or the like; the entire set of data in the input files is considered included in the reporting period when generating the reports. Therefore, the best approach is to create a new data set for each year. The chart of accounts and journal files can be copied from the previous year and modified as necessary.
+There is no handling of end of year closings or the like; the entire set of data in the input files is considered included in the reporting period when generating the reports. Therefore, the best approach is to create a new data set for each year. The chart of accounts and journal files can be copied from the previous year and modified as necessary. Because income and expense accounts are not closed out, the balance sheet shows the period's net income in the equity section as a "Current Period Retained Earnings (Tentative)" line (omitted when zero), so that assets equal liabilities plus equity.
 
 #### RockBooks Help Text
 

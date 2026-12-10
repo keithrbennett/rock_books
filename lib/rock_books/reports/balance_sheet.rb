@@ -11,6 +11,10 @@ module RockBooks
     include TextReportHelper
     include ErbHelper
 
+    # Label for the equity line holding the reporting period's net income,
+    # which has not yet been closed into retained earnings.
+    CURRENT_PERIOD_RETAINED_EARNINGS_LABEL = 'Current Period Retained Earnings (Tentative)'
+
     attr_accessor :context, :data
 
     def initialize(report_context, data)
@@ -19,7 +23,10 @@ module RockBooks
     end
 
     def generate
-      ErbHelper.render_hashes('text/balance_sheet.txt.erb', data, template_presentation_context)
+      presentation_context = template_presentation_context.merge(
+        current_period_retained_earnings_label: CURRENT_PERIOD_RETAINED_EARNINGS_LABEL
+      )
+      ErbHelper.render_hashes('text/balance_sheet.txt.erb', data, presentation_context)
     end
   end
 end

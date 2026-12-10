@@ -189,6 +189,8 @@ tr.airfare   E   Travel - Air Fare
 Although hyphens and underscores are typically used to logically separate string fragments,
 we recommend periods; they're much easier to type, and you'll be doing a _lot_ of typing.
 
+Each account code must be unique within the chart of accounts; a repeated code is rejected with an error.
+
 There is no maximum length for account codes, and reports will automatically align based
 on the longest account code. However, keep in mind that you will need to type these codes,
 and they will consume valuable horizontal space in reports.

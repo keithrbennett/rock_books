@@ -100,6 +100,10 @@ module RockBooks
       expect { suppress_io { described_class.from_string("#{sample_text}bad! A Invalid Code\n") } }
         .to raise_error(RockBooks::Error, /may only contain.*line 8/)
 
+      expect { suppress_io { described_class.from_string("#{sample_text}#{sample_code} L Duplicate\n") } }
+        .to raise_error(RockBooks::Error,
+          /Duplicate account code '#{sample_code}'.*\(line 8\); first defined on line 7/)
+
       expect { suppress_io { described_class.from_string("#{sample_text}malformed_only_code\n") } }
         .to raise_error(RockBooks::Error, /Malformed account line.*line 8/)
 
