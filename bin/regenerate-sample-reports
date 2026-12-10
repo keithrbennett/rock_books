@@ -1,0 +1,41 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Deletes and regenerates the tracked sample reports in sample_data/minimal/rockbooks-reports.
+#
+# Every report records the time it was generated. This script always records the same fixed time,
+# so regenerating changes only the reports whose content really changed, on any machine.
+# It calls the reporter directly because the fixed time is deliberately not a user option:
+# in normal use, reports always show when they were really generated.
+
+root_dir = File.expand_path('..', __dir__)
+ENV['BUNDLE_GEMFILE'] ||= File.join(root_dir, 'Gemfile')
+require 'bundler/setup'
+require 'fileutils'
+require 'ostruct'
+require_relative '../lib/rock_books/helpers/book_set_loader'
+require_relative '../lib/rock_books/reports/book_set_reporter'
+
+# Just after the end of the sample books' 2018 accounting period.
+# The specs use the same time (search for 'Time.utc(2019, 1, 1)'); change them together.
+SAMPLE_REPORT_TIME = Time.utc(2019, 1, 1)
+
+sample_dir = File.join(root_dir, 'sample_data', 'minimal')
+
+# Run from the sample directory with the same relative default directories that `rock_books write_reports`
+# uses there: index.html.erb decides whether to show the Supporting Documents buttons by checking whether
+# those directories exist relative to the working directory.
+Dir.chdir(sample_dir) do
+  FileUtils.rm_rf(RockBooks::DEFAULT_OUTPUT_DIR)
+  run_options = OpenStruct.new(
+    input_dir:         RockBooks::DEFAULT_INPUT_DIR,
+    output_dir:        RockBooks::DEFAULT_OUTPUT_DIR,
+    receipt_dir:       RockBooks::DEFAULT_RECEIPT_DIR,
+    extra_output_line: true,
+    do_receipts:       true
+  )
+  book_set = RockBooks::BookSetLoader.load(run_options)
+  RockBooks::BookSetReporter.new(book_set, report_time: SAMPLE_REPORT_TIME).generate
+end
+
+puts "Regenerated #{File.join(sample_dir, RockBooks::DEFAULT_OUTPUT_DIR.delete_prefix('./'))}"
