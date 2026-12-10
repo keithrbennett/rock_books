@@ -5,33 +5,119 @@
 ### v0.13.0 (Unreleased)
 
 * Add standalone `mkdown2pdf` CLI for rendering Markdown files to PDF and HTML.
-* Migrate monetary amounts from `Float` to exact `BigDecimal` arithmetic (removing float-rounding tolerance hacks and unifying balance checks), and format report amounts from `BigDecimal` rather than via `Float`.
-* Fix core accounting and reporting bugs (`BookSet#all_reports` arity, `BookSetLoader` and `Journal.acct_amounts_in_documents` `NameError`s, `JournalReport` dropping the first leg of 2-line general journal entries, `ReceiptsReportData` unused-receipt scan root and path containment, `--no-receipts` handling during report generation).
-* HTML-escape report bodies, metadata comments, and index page content; anchor and URL-encode `Receipt:` / `Invoice:` hyperlinks.
-* Subclass all custom errors from `RockBooks::Error` and include file paths (and 1-based line numbers for parse errors) in validation errors.
-* Fix the balance sheet always reporting a `(Discrepancy)` equal to net income: the period's net income (not closed into retained earnings) is now shown in the equity section as a "Current Period Retained Earnings (Tentative)" line and included in the equity total (omitted when zero), so assets equal liabilities plus equity. The `Assets - (Liabilities + Equity)` check line has been removed from the balance sheet: with net income now included in equity, journal entries required to balance, and duplicate chart account codes now rejected (a code listed under two account types would have been counted in both sections), it could only ever show `0.00 (Ok)`.
-* Make the HTML report index page self-contained so it works offline: remove the Bootstrap 4.2.1 and jQuery 3.3.1 CDN dependencies (jQuery was loaded without an integrity hash), replacing the collapsible sections with native `<details>`/`<summary>` elements and the Bootstrap styles with an embedded stylesheet.
-* Add an attribution and license notice (`assets/fonts/README.md`) for the bundled JetBrains Mono font (Apache-2.0).
-* Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop configuration.
+* Migrate monetary amounts from `Float` to exact `BigDecimal` arithmetic
+  (removing float-rounding tolerance hacks and unifying balance checks), and
+  format report amounts from `BigDecimal` rather than via `Float`.
+* Fix core accounting and reporting bugs (`BookSet#all_reports` arity,
+  `BookSetLoader` and `Journal.acct_amounts_in_documents` `NameError`s,
+  `JournalReport` dropping the first leg of 2-line general journal entries,
+  `ReceiptsReportData` unused-receipt scan root and path containment,
+  `--no-receipts` handling during report generation).
+* HTML-escape report bodies, metadata comments, and index page content; anchor
+  and URL-encode `Receipt:` / `Invoice:` hyperlinks.
+* Subclass all custom errors from `RockBooks::Error` and include file paths (and
+  1-based line numbers for parse errors) in validation errors.
+* Fix the balance sheet always reporting a `(Discrepancy)` equal to net income:
+  the period's net income (not closed into retained earnings) is now shown in
+  the equity section as a "Current Period Retained Earnings (Tentative)" line
+  and included in the equity total (omitted when zero), so assets equal
+  liabilities plus equity. The `Assets - (Liabilities + Equity)` check line has
+  been removed from the balance sheet: with net income now included in equity,
+  journal entries required to balance, and duplicate chart account codes now
+  rejected (a code listed under two account types would have been counted in
+  both sections), it could only ever show `0.00 (Ok)`.
+* Make the HTML report index page self-contained so it works offline: remove the
+  Bootstrap 4.2.1 and jQuery 3.3.1 CDN dependencies (jQuery was loaded without
+  an integrity hash), replacing the collapsible sections with native
+  `<details>`/`<summary>` elements and the Bootstrap styles with an embedded
+  stylesheet.
+* Add an attribution and license notice (`assets/fonts/README.md`) for the
+  bundled JetBrains Mono font (Apache-2.0).
+* Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
+  configuration.
 * **Breaking / Migration notes:**
-  * Stricter input validation: unknown identifier-shaped `@<name>:` directives (`/\A@[A-Za-z_][\w.-]*:/`, e.g., old `@account:` — use `@account_code:`), invalid `@debit_or_credit` values, malformed chart lines, duplicate chart account codes, missing `@title`, and missing, duplicate, reserved, or invalid `@short_name` values (must match `/\A\w[\w.-]*\z/`) now raise `RockBooks::Error`. Plain description lines starting with `@` (such as `@TODO` or `@10:30 lunch`) remain allowed.
-  * Receipt paths that are absolute, contain `..` segments, or resolve outside the receipts directory (via symlinks) are treated as missing in `ReceiptsReportData`, and unused-receipt scanning now uses `receipt_dir` directly (rather than `receipt_dir/receipts`). Blank `Receipt:` placeholder lines are ignored. Lexically unsafe paths (absolute, `..`, control characters, or directory-only paths) are not hyperlinked in HTML reports.
-  * Only standalone `Receipt:` / `Invoice:` lines are hyperlinked (mid-line prose is no longer linked), and `href` path segments are URL-encoded.
-  * Removed the unused `:journal_entry_context` member from `AcctAmount` and the unused `os` runtime dependency.
-  * Aligned gemspec and README license metadata to Apache-2.0 (matching `LICENSE.txt`).
+  * Stricter input validation: unknown identifier-shaped `@<name>:` directives
+    (`/\A@[A-Za-z_][\w.-]*:/`, e.g., old `@account:` — use `@account_code:`),
+    invalid `@debit_or_credit` values, malformed chart lines, duplicate chart
+    account codes, missing `@title`, and missing, duplicate, reserved, or
+    invalid `@short_name` values (must match `/\A\w[\w.-]*\z/`) now raise
+    `RockBooks::Error`. Plain description lines starting with `@` (such as
+    `@TODO` or `@10:30 lunch`) remain allowed.
+  * Receipt paths that are absolute, contain `..` segments, or resolve outside
+    the receipts directory (via symlinks) are treated as missing in
+    `ReceiptsReportData`, and unused-receipt scanning now uses `receipt_dir`
+    directly (rather than `receipt_dir/receipts`). Blank `Receipt:` placeholder
+    lines are ignored. Lexically unsafe paths (absolute, `..`, control
+    characters, or directory-only paths) are not hyperlinked in HTML reports.
+  * Only standalone `Receipt:` / `Invoice:` lines are hyperlinked (mid-line
+    prose is no longer linked), and `href` path segments are URL-encoded.
+  * Removed the unused `:journal_entry_context` member from `AcctAmount` and the
+    unused `os` runtime dependency.
+  * Aligned gemspec and README license metadata to Apache-2.0 (matching
+    `LICENSE.txt`).
   * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).
-  * `BsIsData#bal_sheet_data` now includes `sections[:equity][:current_period_retained_earnings]`, and `sections[:equity][:total]` includes that amount, so it no longer equals the sum of `sections[:equity][:acct_totals]` when net income is non-zero. `bal_sheet_data[:grand_total]` (`Assets - (Liabilities + Equity)`) is therefore `0` for valid books, rather than the period's net income, and is no longer shown in the balance sheet report. The section hashes returned by `bal_sheet_data`, `inc_stat_data`, and `section_data` (and their `:acct_totals` hashes), as well as `journals_acct_totals`, are now frozen. Note that `section_data(:equity)` returns the equity accounts only, without the current period retained earnings.
+  * `BsIsData#bal_sheet_data` now includes
+    `sections[:equity][:current_period_retained_earnings]`, and
+    `sections[:equity][:total]` includes that amount, so it no longer equals the
+    sum of `sections[:equity][:acct_totals]` when net income is non-zero.
+    `bal_sheet_data[:grand_total]` (`Assets - (Liabilities + Equity)`) is
+    therefore `0` for valid books, rather than the period's net income, and is
+    no longer shown in the balance sheet report. The section hashes returned by
+    `bal_sheet_data`, `inc_stat_data`, and `section_data` (and their
+    `:acct_totals` hashes), as well as `journals_acct_totals`, are now frozen.
+    Note that `section_data(:equity)` returns the equity accounts only, without
+    the current period retained earnings.
   * Monetary amounts are now `BigDecimal`:
-    * Journal entries must balance exactly, with no `.round(4)` float tolerance. Since journal amounts are now limited to whole cents (see below), any remaining imbalance raises `TransactionNotBalancedError`.
-    * Amounts with more than 2 decimal places (e.g., `1.005`) are rejected with a parse error, since USD amounts are only added and negated and fractional cents can only be data entry errors. Trailing zeros (e.g., `1.250`) are still accepted.
-    * YAML dumps (e.g., `Journal#to_yaml`) now contain `!ruby/object:BigDecimal` amounts, so `YAML.safe_load` / `YAML.load` must include `BigDecimal` in `permitted_classes`. Older dumps with `Float` amounts still load and are converted to `BigDecimal` by `AcctAmount`.
-    * JSON output (`Journal#to_json`) now serializes entries as JSON objects (previously each entry was an opaque `Struct#to_s` string), with dates as `YYYY-MM-DD` strings and amounts as exact decimal strings such as `"12.34"` rather than as numbers.
-    * Report data hashes (e.g., from `BsIsData`, `JournalData`) now contain `BigDecimal` amounts, which the `json` library serializes as strings in scientific notation (e.g., `"0.13e5"`) rather than as numbers. Use `RockBooks.format_amount` (or `BigDecimal#to_s('F')`) to produce plain decimal strings.
-    * Zero amounts are formatted as `0.00` in reports; previously a negated zero (e.g., a `0.00` transaction's amount on the journal's main account) could print as `-0.00`.
-    * Likewise, `inspect`, `p`, and `pp` output of `AcctAmount`s and journal entries (e.g., from the shell's `aaa` command) shows amounts in `BigDecimal` notation, such as `amount=-0.1234e2` for `-12.34`.
-    * Journal amounts must be plain decimal numbers (optional sign, digits, optional decimal point and digits). Exponent (`1e2`), underscore (`1_000`), hexadecimal (`0x10`), and leading- or trailing-point (`.5`, `5.`) forms are now rejected. All of these except `5.` were previously accepted by `Float()` on every supported Ruby, and `5.` was accepted on Ruby 3.4 and later.
-  * Adds a runtime dependency on `bigdecimal ~> 3.1` (the range compatible with `prawn`'s `ttfunk` dependency). If no `bigdecimal` is active yet when `rock_books` is loaded, it activates `~> 3.1` explicitly (when installed), so that loading without Bundler works. If only `bigdecimal` 4.x is installed, it is used instead, and only loading `prawn` fails. Because that activation happens when any RockBooks file is first required (not only report or PDF code), a host program that loads RockBooks without Bundler before activating `bigdecimal` itself is then limited to `~> 3.1`; a later `gem 'bigdecimal', '>= 4'` raises `Gem::LoadError`. Such programs should use Bundler, or activate their `bigdecimal` before requiring RockBooks. A program that has already activated `bigdecimal` 4.x can still require individual non-report files (e.g., `rock_books/documents/journal`), but anything that loads `prawn`, including `require 'rock_books'` itself, will fail with a version conflict.
-  * Programmatic callers passing `Float` amounts (e.g., to `AcctAmount.new`) get the Float's shortest decimal representation, including any binary error it already has (`0.1 + 0.2` becomes `0.30000000000000004`); pass `String`, `Integer`, or `BigDecimal` amounts for exact values.
+    * Journal entries must balance exactly, with no `.round(4)` float tolerance.
+      Since journal amounts are now limited to whole cents (see below), any
+      remaining imbalance raises `TransactionNotBalancedError`.
+    * Amounts with more than 2 decimal places (e.g., `1.005`) are rejected with
+      a parse error, since USD amounts are only added and negated and fractional
+      cents can only be data entry errors. Trailing zeros (e.g., `1.250`) are
+      still accepted.
+    * YAML dumps (e.g., `Journal#to_yaml`) now contain `!ruby/object:BigDecimal`
+      amounts, so `YAML.safe_load` / `YAML.load` must include `BigDecimal` in
+      `permitted_classes`. Older dumps with `Float` amounts still load and are
+      converted to `BigDecimal` by `AcctAmount`.
+    * JSON output (`Journal#to_json`) now serializes entries as JSON objects
+      (previously each entry was an opaque `Struct#to_s` string), with dates as
+      `YYYY-MM-DD` strings and amounts as exact decimal strings such as
+      `"12.34"` rather than as numbers.
+    * Report data hashes (e.g., from `BsIsData`, `JournalData`) now contain
+      `BigDecimal` amounts, which the `json` library serializes as strings in
+      scientific notation (e.g., `"0.13e5"`) rather than as numbers. Use
+      `RockBooks.format_amount` (or `BigDecimal#to_s('F')`) to produce plain
+      decimal strings.
+    * Zero amounts are formatted as `0.00` in reports; previously a negated zero
+      (e.g., a `0.00` transaction's amount on the journal's main account) could
+      print as `-0.00`.
+    * Likewise, `inspect`, `p`, and `pp` output of `AcctAmount`s and journal
+      entries (e.g., from the shell's `aaa` command) shows amounts in
+      `BigDecimal` notation, such as `amount=-0.1234e2` for `-12.34`.
+    * Journal amounts must be plain decimal numbers (optional sign, digits,
+      optional decimal point and digits). Exponent (`1e2`), underscore
+      (`1_000`), hexadecimal (`0x10`), and leading- or trailing-point (`.5`,
+      `5.`) forms are now rejected. All of these except `5.` were previously
+      accepted by `Float()` on every supported Ruby, and `5.` was accepted on
+      Ruby 3.4 and later.
+  * Adds a runtime dependency on `bigdecimal ~> 3.1` (the range compatible with
+    `prawn`'s `ttfunk` dependency). If no `bigdecimal` is active yet when
+    `rock_books` is loaded, it activates `~> 3.1` explicitly (when installed),
+    so that loading without Bundler works. If only `bigdecimal` 4.x is
+    installed, it is used instead, and only loading `prawn` fails. Because that
+    activation happens when any RockBooks file is first required (not only
+    report or PDF code), a host program that loads RockBooks without Bundler
+    before activating `bigdecimal` itself is then limited to `~> 3.1`; a later
+    `gem 'bigdecimal', '>= 4'` raises `Gem::LoadError`. Such programs should use
+    Bundler, or activate their `bigdecimal` before requiring RockBooks. A
+    program that has already activated `bigdecimal` 4.x can still require
+    individual non-report files (e.g., `rock_books/documents/journal`), but
+    anything that loads `prawn`, including `require 'rock_books'` itself, will
+    fail with a version conflict.
+  * Programmatic callers passing `Float` amounts (e.g., to `AcctAmount.new`) get
+    the Float's shortest decimal representation, including any binary error it
+    already has (`0.1 + 0.2` becomes `0.30000000000000004`); pass `String`,
+    `Integer`, or `BigDecimal` amounts for exact values.
 
 
 ### v0.12.0
@@ -42,8 +128,10 @@
 
 ### v0.11.0
 
-* Add and fix documentation, especially addition of REPORTS.md about viewing the generated reports.
-* Add "Original Input Documents" and "Browse All Data Files" buttons to generated index.html.
+* Add and fix documentation, especially addition of REPORTS.md about viewing the
+  generated reports.
+* Add "Original Input Documents" and "Browse All Data Files" buttons to
+  generated index.html.
 
 
 ### v0.10.0
@@ -51,18 +139,23 @@
 * Add invoice hyperlinks to generated HTML.
 * Improve documentation.
 * Add progress bar to report generation.
-* Change 'proj[ect]' command to print the project home page URL, rather than call `open` on it. This makes the command useful in more cases and removes environment dependency.
-* Remove interactive 'display reports' option. It's not that useful and easy enough to write all reports to disk and selectively view them.
+* Change 'proj[ect]' command to print the project home page URL, rather than
+  call `open` on it. This makes the command useful in more cases and removes
+  environment dependency.
+* Remove interactive 'display reports' option. It's not that useful and easy
+  enough to write all reports to disk and selectively view them.
 * Fix rep[orts] interactive option.
 * Fix and refactor handling of receipt data on command line.
-* Add styling to report HTML pages, mostly for centering the reports, increasing the font size, and providing a faint blue background.
+* Add styling to report HTML pages, mostly for centering the reports, increasing
+  the font size, and providing a faint blue background.
 
 
 ### v0.9.0
 
 * Center generated index.html's content.
 * Improve report headings.
-* Fix index.html hyperlinks to resource (receipts, invoices, statements, worksheets) directories.
+* Fix index.html hyperlinks to resource (receipts, invoices, statements,
+  worksheets) directories.
 * Fix cases where split journal entries were not included in the journal report.
 
 
@@ -83,10 +176,12 @@
 
 ### v0.7.0
 
-* Dependencies on external commands in Linux and Mac OS for generating PDF and HTML files has been eliminated,
-using the prawn gem for PDF and simple ERB templating for HTML.
+* Dependencies on external commands in Linux and Mac OS for generating PDF and
+  HTML files has been eliminated, using the prawn gem for PDF and simple ERB
+  templating for HTML.
 * Massive refactoring of reports to separate data generation from presentation.
-* Reports are now computed and then written one at a time. Previously they were all computed, then all written.
+* Reports are now computed and then written one at a time. Previously they were
+  all computed, then all written.
 * ERB is now used for generating text reports.
 * Fix receipt hyperlinks in HTML output.
 * Improve some error output.
@@ -110,7 +205,8 @@ using the prawn gem for PDF and simple ERB templating for HTML.
 
 * Sort unused receipts alphanumerically.
 * Add 'x' receipts option for reporting both missing and unused receipts.
-* Fix: journals were showing journal account instead of the other account in each transaction.
+* Fix: journals were showing journal account instead of the other account in
+  each transaction.
 * Improve Receipts report.
 
 
@@ -155,8 +251,10 @@ output to stderr at some point.
 * Rename input files from .rbt to .txt.
 * Convert sample input files to DOS line endings.
 * Add validation that transaction is balanced.
-* Fix so that requesting help shows correct help text, and that passing no args on cmd line triggers help.
-* Implement more helpful error messages, with document short name, line number, and line text.
+* Fix so that requesting help shows correct help text, and that passing no args
+  on cmd line triggers help.
+* Implement more helpful error messages, with document short name, line number,
+  and line text.
 * Add JournalEntryContext and TransactionNotBalancedError classes.
 * Add 'from_string' methods to Journal and ChartOfAccounts.
 

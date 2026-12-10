@@ -8,29 +8,53 @@
 | * [REPORTS.md](REPORTS.md) - viewing the generated reports |
 | * [RELEASE_NOTES.md](RELEASE_NOTES.md) |
 
-The generated reports and supporting files can be submitted in the form of a zip file to an accountant, _who does not need any special software_ to view them...only a web browser.
+The generated reports and supporting files can be submitted in the form of a zip
+file to an accountant, _who does not need any special software_ to view
+them...only a web browser.
 
-A supreme goal of this project is to give _you_ control over your data. Want to serialize it to YAML, JSON, CSV, or manipulate it in your custom code? No problem! 
+A supreme goal of this project is to give _you_ control over your data. Want to
+serialize it to YAML, JSON, CSV, or manipulate it in your custom code? No
+problem!
 
-After entering the data in input files, a single command validates the input and generates the reports and home page. A `rockbooks-reports/html/index.html` file is generated that links to the reports, input documents, receipts, invoices, statements, worksheets, etc., in a unified interface. This `index.html` is intended to be opened locally using a `file:///` URL (see the security warning in [REPORTS.md](REPORTS.md) before exposing the directory tree on a web server). Here is an example page:
+After entering the data in input files, a single command validates the input and
+generates the reports and home page. A `rockbooks-reports/html/index.html` file
+is generated that links to the reports, input documents, receipts, invoices,
+statements, worksheets, etc., in a unified interface. This `index.html` is
+intended to be opened locally using a `file:///` URL (see the security warning
+in [REPORTS.md](REPORTS.md) before exposing the directory tree on a web server).
+Here is an example page:
 
 ![sample RockBooks data home page](assets/doc-images/sample-index-html.png "Sample RockBooks Data Home Page")
 
 #### How RockBooks Is Different
 
-Mainstream accounting packages like QuickBooks have lots of bells and whistles, but are opinionated and not customizable; if you want to use your data _your_ way, or do something differently, you're out of luck.
+Mainstream accounting packages like QuickBooks have lots of bells and whistles,
+but are opinionated and not customizable; if you want to use your data _your_
+way, or do something differently, you're out of luck.
 
 RockBooks is different in many ways.
 
-The software is in the form of Ruby classes and objects that can be incorporated into your own code for your own customizations. The data is available to programmers as Ruby objects (and therefore JSON, YAML, etc.) In addition, RockBooks could be used as an engine with alternate pluggable UI's. Feel free to write a web app for inputting the data!
+The software is in the form of Ruby classes and objects that can be incorporated
+into your own code for your own customizations. The data is available to
+programmers as Ruby objects (and therefore JSON, YAML, etc.) In addition,
+RockBooks could be used as an engine with alternate pluggable UI's. Feel free to
+write a web app for inputting the data!
 
-Rather than hiding accounting concepts from the user, RockBooks embraces and exposes them. There is no attempt to hide the traditional double entry bookkeeping system, with debits and credits. Accounting terminology is used throughout (e.g. "chart of accounts" and "journals"). Some understanding of accounting or bookkeeping principles is helpful but not absolutely necessary.
+Rather than hiding accounting concepts from the user, RockBooks embraces and
+exposes them. There is no attempt to hide the traditional double entry
+bookkeeping system, with debits and credits. Accounting terminology is used
+throughout (e.g. "chart of accounts" and "journals"). Some understanding of
+accounting or bookkeeping principles is helpful but not absolutely necessary.
 
 To simplify its implementation, RockBooks assumes some conventions:
 
-* Input documents (chart of accounts, journals) are assumed to be in the `rockbooks-inputs` directory.
+* Input documents (chart of accounts, journals) are assumed to be in the
+  `rockbooks-inputs` directory.
 
-* The following directories are assumed to contain the appropriate content, or nothing at all. They are simply presented on the reports web page as directories in the filesystem, so you can feel free to organize files in subdirectories as you see fit:
+* The following directories are assumed to contain the appropriate content, or
+  nothing at all. They are simply presented on the reports web page as
+  directories in the filesystem, so you can feel free to organize files in
+  subdirectories as you see fit:
 
   * `receipts` - receipts documenting expenses & other transactions
   * `invoices` - sales/services invoices
@@ -39,26 +63,44 @@ To simplify its implementation, RockBooks assumes some conventions:
   
 #### Supported Operating Systems
 
-At this time, RockBooks is tested only on Mac OS and Linux. However, it will probably work fine on Windows.
+At this time, RockBooks is tested only on Mac OS and Linux. However, it will
+probably work fine on Windows.
 
 #### Text Files as Input
 
-Instead of a web interface, data input is done in plain text files. This isn't as fancy but has the following advantages:
+Instead of a web interface, data input is done in plain text files. This isn't
+as fancy but has the following advantages:
 
-* Data can be tracked in git or other version control software, offering a readable and easily accessible audit trail, manageable collaboration, with free cloud backup including history with Github, Gitlab, Bitbucket, etc.
+* Data can be tracked in git or other version control software, offering a
+  readable and easily accessible audit trail, manageable collaboration, with
+  free cloud backup including history with Github, Gitlab, Bitbucket, etc.
 
-* Text notes of arbitrary length can be included in input files, and included or excluded in reports. This can be useful, for example, in explaining the context of a transaction more thoroughly than could be done in a conventional accounting application. This can be helpful to accountants, auditors, etc., saving the time, and you money, and can demonstrate your helpfulness and transparency.
+* Text notes of arbitrary length can be included in input files, and included or
+  excluded in reports. This can be useful, for example, in explaining the
+  context of a transaction more thoroughly than could be done in a conventional
+  accounting application. This can be helpful to accountants, auditors, etc.,
+  saving the time, and you money, and can demonstrate your helpfulness and
+  transparency.
 
-* Data will be longer lived, as it is readable and printable without any special software.
+* Data will be longer lived, as it is readable and printable without any special
+  software.
 
 * Users can use their favorite text editors.
 
-* All data entry can be done without moving the hands away from the keyboard (assuming the editor software supports it, as does `vim`).
+* All data entry can be done without moving the hands away from the keyboard
+  (assuming the editor software supports it, as does `vim`).
 
 
 #### The Accounting Period
 
-There is no handling of end of year closings or the like; the entire set of data in the input files is considered included in the reporting period when generating the reports. Therefore, the best approach is to create a new data set for each year. The chart of accounts and journal files can be copied from the previous year and modified as necessary. Because income and expense accounts are not closed out, the balance sheet shows the period's net income in the equity section as a "Current Period Retained Earnings (Tentative)" line (omitted when zero), so that assets equal liabilities plus equity.
+There is no handling of end of year closings or the like; the entire set of data
+in the input files is considered included in the reporting period when
+generating the reports. Therefore, the best approach is to create a new data set
+for each year. The chart of accounts and journal files can be copied from the
+previous year and modified as necessary. Because income and expense accounts are
+not closed out, the balance sheet shows the period's net income in the equity
+section as a "Current Period Retained Earnings (Tentative)" line (omitted when
+zero), so that assets equal liabilities plus equity.
 
 #### RockBooks Help Text
 
@@ -95,30 +137,46 @@ When in interactive shell mode:
 
 #### Rendering Markdown Notes (`mkdown2pdf`)
 
-RockBooks also includes a standalone `mkdown2pdf` utility for rendering Markdown (`.md`) files—such as notes in `worksheets/`—into PDF and/or HTML without requiring external tools like Pandoc or Chrome:
+RockBooks also includes a standalone `mkdown2pdf` utility for rendering Markdown
+(`.md`) files—such as notes in `worksheets/`—into PDF and/or HTML without
+requiring external tools like Pandoc or Chrome:
 
 ```
-mkdown2pdf worksheets/                    # Render changed .md files to PDF alongside sources
-mkdown2pdf --html worksheets/notes.md     # Render HTML only
-mkdown2pdf --both -o rendered/ worksheets/ # Mirror both PDF and HTML into rendered/
-mkdown2pdf --force worksheets/            # Re-render even if outputs are up-to-date
+# Render changed .md files to PDF alongside sources
+mkdown2pdf worksheets/
+
+# Render HTML only
+mkdown2pdf --html worksheets/notes.md
+
+# Mirror both PDF and HTML into rendered/
+mkdown2pdf --both -o rendered/ worksheets/
+
+# Re-render even if outputs are up-to-date
+mkdown2pdf --force worksheets/
 ```
 
-Run `mkdown2pdf --help` for all options. Note: PDF output uses built-in PDF fonts (Windows-1252 character set); use `--html` if you need full Unicode/emoji rendering.
+Run `mkdown2pdf --help` for all options. Note: PDF output uses built-in PDF
+fonts (Windows-1252 character set); use `--html` if you need full Unicode/emoji
+rendering.
 
 ----
 
 ## What RockBooks Is Not
 
-As a product written by a single developer in his spare time, 
-RockBooks lacks many conveniences of traditional accounting software programs, such as:
+As a product written by a single developer in his spare time, RockBooks lacks
+many conveniences of traditional accounting software programs, such as:
 
 * Import of data from financial institutions
 * On the fly data validation
-* Data entry conveniences such as drop down selection lists for data such as accounts
-* Tracking of receivables and payables (other than generating the standard report set)
-* Aggregation of sub-accounts, such as aggregating separate receivable accounts for each client
-* Fancy reporting and graphing -- however, RockBooks' bringing links to all the entity's documentation and output into a single web page may well be more useful
+* Data entry conveniences such as drop down selection lists for data such as
+  accounts
+* Tracking of receivables and payables (other than generating the standard
+  report set)
+* Aggregation of sub-accounts, such as aggregating separate receivable accounts
+  for each client
+* Fancy reporting and graphing -- however, RockBooks' bringing links to all the
+  entity's documentation and output into a single web page may well be more
+  useful
 
 
 ## Installation
@@ -127,9 +185,12 @@ RockBooks lacks many conveniences of traditional accounting software programs, s
 
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at [https://github.com/keithrbennett/rock_books](https://github.com/keithrbennett/rock_books).
+Bug reports and pull requests are welcome on GitHub at
+<https://github.com/keithrbennett/rock_books>.
 
 
 ## License
 
-The gem is available as open source under the terms of the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (see [LICENSE.txt](LICENSE.txt)).
+The gem is available as open source under the terms of the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (see
+[LICENSE.txt](LICENSE.txt)).
