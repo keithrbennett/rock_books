@@ -21,6 +21,33 @@ module RockBooks
       options
     end
 
+    # Validates and expands a directory option's value. Like any invalid option, a
+    # rejected value fails even with -h or the proj command.
+    #
+    # File.expand_path('') is the current directory, so a blank value (e.g. from an
+    # unset shell variable) is rejected rather than expanded.
+    #
+    # OptionParser passes the short attached form "-o=DIR" through as the value "=DIR"
+    # (and "-o=" as "="), which would name a directory starting with '='. The handler
+    # sees only the value, so it cannot tell that from "--output_dir==DIR" or
+    # "-o =DIR"; any value starting with '=' is rejected rather than guessed at. A
+    # directory whose name really starts with '=' can be given as ./=NAME.
+    def expand_dir_option(value, description, short_option, long_option)
+      # The explanation is a separate argument: for the --option=value form, OptionParser
+      # replaces the first argument with the option text, which would drop it.
+      invalid = ->(reason) { OptionParser::InvalidArgument.new(value.inspect, "(#{reason})") }
+
+      # .b: strip would raise ArgumentError on a string with invalid UTF-8 bytes.
+      raise invalid.("#{description} must not be blank") if value.b.delete_prefix('=').strip.empty?
+
+      if value.start_with?('=')
+        raise invalid.("#{description} must not start with '='; use #{short_option} DIR, " \
+          "#{short_option}DIR, or #{long_option}=DIR (for a name starting with '=', use ./=NAME)")
+      end
+
+      File.expand_path(value)
+    end
+
     def prepend_environment_options
       env_opt_string = ENV['ROCKBOOKS_OPTIONS']
       if env_opt_string
@@ -52,17 +79,17 @@ module RockBooks
 
         parser.on('-i', '--input_dir DIR',
           "Input directory containing source data files, default: '#{DEFAULT_INPUT_DIR}'") do |v|
-          options.input_dir = File.expand_path(v)
+          options.input_dir = expand_dir_option(v, 'input directory', '-i', '--input_dir')
         end
 
         parser.on('-o', '--output_dir DIR',
           "Output directory to which report files will be written, default: '#{DEFAULT_OUTPUT_DIR}'") do |v|
-          options.output_dir = File.expand_path(v)
+          options.output_dir = expand_dir_option(v, 'output directory', '-o', '--output_dir')
         end
 
         parser.on('-r', '--receipt_dir DIR',
           "Directory root from which to find receipt filespecs, default: '#{DEFAULT_RECEIPT_DIR}'") do |v|
-          options.receipt_dir = File.expand_path(v)
+          options.receipt_dir = expand_dir_option(v, 'receipt directory', '-r', '--receipt_dir')
         end
 
         parser.on('-s', '--shell', 'Start interactive shell') do |_v|

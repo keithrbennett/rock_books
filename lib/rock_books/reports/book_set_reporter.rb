@@ -3,6 +3,7 @@
 require 'amazing_print'
 require 'fileutils'
 require_relative '../constants'
+require_relative '../errors/error'
 require_relative '../version'
 
 require_relative 'balance_sheet'
@@ -44,20 +45,31 @@ module RockBooks
       @output_dir = run_options.output_dir
       @filter = filter
       @context = ReportContext.new(book_set, report_time: report_time)
-      @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: report_count + 2)
     end
 
+    # progress_bar is nil until generate is first called.
     def generate
-      create_directories
-      create_index_html
+      # A new bar for each run, so that generate can be called again after a failure
+      # (a stopped bar draws nothing more).
+      @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: report_count + 2)
+      begin
+        create_directories
+        create_index_html
 
-      do_statements
-      do_journals
-      do_transaction_reports
-      do_single_account_reports
-      do_receipts_report if receipts_enabled?
-      progress_bar.advance(caption: 'Finished generating reports.')
-      progress_bar.finish
+        do_statements
+        do_journals
+        do_transaction_reports
+        do_single_account_reports
+        do_receipts_report if receipts_enabled?
+        progress_bar.advance(caption: 'Finished generating reports.')
+        progress_bar.finish
+      ensure
+        # On failure, end the bar's line so the error message starts on its own line.
+        # stop is skipped after a successful finish (it would still mark the bar
+        # stopped and emit a :stopped event) and when the bar was never advanced, e.g.
+        # when create_directories fails (on a terminal it would draw an empty bar).
+        progress_bar.stop unless progress_bar.done? || progress_bar.current.zero?
+      end
     end
 
     def report_count
@@ -153,11 +165,43 @@ module RockBooks
     end
 
 
+    # The output directory is created here, when reports are about to be written,
+    # rather than during option validation, so that read-only commands
+    # (queries, the shell) do not create it.
     private def create_directories
-      %w[txt pdf html].each do |format|
-        dir = File.join(output_dir, format, SINGLE_ACCT_SUBDIR)
-        FileUtils.mkdir_p(dir)
+      # .b: strip would raise ArgumentError on a string with invalid UTF-8 bytes.
+      if output_dir.to_s.b.strip.empty?
+        # File.join('', 'txt') is '/txt', so a blank output_dir would write to the root.
+        raise Error, 'No output directory was specified.'
       end
+
+      # File.exist? follows symlinks, so check for a dangling symlink separately.
+      if (File.exist?(output_dir) || File.symlink?(output_dir)) && !File.directory?(output_dir)
+        raise Error, "Output directory '#{output_dir}' is not a directory " \
+          '(it is a file, or a symlink to something other than a directory).'
+      end
+
+      %w[txt pdf html].each do |format|
+        FileUtils.mkdir_p(File.join(output_dir, format, SINGLE_ACCT_SUBDIR))
+      end
+    rescue SystemCallError, ArgumentError, TypeError => e
+      # mkdir_p may fail on output_dir itself (e.g. its parent is unwritable) or on
+      # any directory below it; e.message names the one that failed. ArgumentError
+      # and TypeError cover an invalid output_dir from a library caller (e.g. one
+      # with a null byte, or not a string), which fails when it is first inspected.
+      raise Error, "Report directory tree under '#{output_dir}' could not be checked or created: #{e.message}"
+    end
+
+
+    # Writes content (already rendered) to filespec, converting a write failure
+    # (e.g. an unwritable output tree or a full disk) into a RockBooks::Error.
+    # Taking the content rather than a block keeps rendering, which can fail for
+    # other reasons (such as a missing template or font), out of the rescue.
+    private def write_output_file(filespec, content, binary: false)
+      binary ? File.binwrite(filespec, content) : File.write(filespec, content)
+    rescue SystemCallError => e
+      raise Error, "Report file '#{filespec}' could not be written " \
+        "(reports from this run may be incomplete): #{e.message}"
     end
 
 
@@ -181,12 +225,14 @@ module RockBooks
     end
 
 
-    private def prawn_create_document(pdf_filespec, report_text, doc_short_name)
-      Prawn::Document.generate(pdf_filespec, info: report_metadata(doc_short_name)) do
+    # Renders the PDF in memory (as Prawn::Document.generate would) so that writing
+    # it can be separated from rendering it.
+    private def prawn_render_document(report_text, doc_short_name)
+      Prawn::Document.new(info: report_metadata(doc_short_name)) do
         font(FONT_FILESPEC, size: 10)
         unicode_nonbreaking_space = "\u00A0"
         text(report_text.gsub(' ', unicode_nonbreaking_space))
-      end
+      end.render
     end
 
 
@@ -200,9 +246,12 @@ module RockBooks
       html_filespec = build_filespec(output_dir, short_name, 'html', single_account: single_account)
       pdf_filespec = build_filespec(output_dir, short_name, 'pdf', single_account: single_account)
 
-      create_text_report = -> { File.write(txt_filespec, text_report) }
+      create_text_report = -> { write_output_file(txt_filespec, text_report) }
 
-      create_pdf_report = -> { prawn_create_document(pdf_filespec, text_report, short_name) }
+      create_pdf_report = -> do
+        pdf = prawn_render_document(text_report, short_name)
+        write_output_file(pdf_filespec, pdf, binary: true)
+      end
 
       create_html_report = -> do
         data = {
@@ -213,7 +262,7 @@ module RockBooks
         html_raw_report = ErbHelper.render_hashes('html/report_page.html.erb', data, {})
         html_report = ReceiptsHyperlinkConverter.convert(html_raw_report, html_filespec,
           single_account: single_account)
-        File.write(html_filespec, html_report)
+        write_output_file(html_filespec, html_report)
       end
 
       create_text_report.()
@@ -228,7 +277,7 @@ module RockBooks
       progress_bar.advance(caption: 'Generating index.html')
       filespec = build_filespec(output_dir, 'index', 'html')
       content = IndexHtmlPage.new(context, html_metadata_comment('index.html'), run_options).generate
-      File.write(filespec, content)
+      write_output_file(filespec, content)
     end
   end
 end

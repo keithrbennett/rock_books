@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'fileutils'
 require 'forwardable'
 require 'ostruct'
 
@@ -96,17 +95,6 @@ When in interactive shell mode:
         File.directory?(options.input_dir) ? nil : "Input directory '#{options.input_dir}' does not exist. "
       end
 
-      validate_output_dir = -> do
-        # We need to create the reports directory if it does not already exist.
-        # mkdir_p silently returns if the directory already exists.
-        begin
-          FileUtils.mkdir_p(options.output_dir)
-          nil
-        rescue SystemCallError
-          "Output directory '#{options.output_dir}' does not exist and could not be created. "
-        end
-      end
-
       validate_receipt_dir = -> do
         File.directory?(options.receipt_dir) ? nil :
             "Receipts directory '#{options.receipt_dir}' does not exist. "
@@ -114,7 +102,6 @@ When in interactive shell mode:
 
       output = []
       output << validate_input_dir.()
-      output << validate_output_dir.()
       if RockBooks.receipts_enabled?(options)
         output << validate_receipt_dir.()
       end

@@ -46,13 +46,12 @@ RSpec.describe RockBooks::CommandLineInterface do
       end
     end
 
-    it 'raises RockBooks::Error when output_dir cannot be created (SystemCallError)' do
+    it 'does not create the output directory when validating options' do
       Dir.mktmpdir do |dir|
-        blocking_file = File.join(dir, 'not_a_dir')
-        File.write(blocking_file, 'x')
-        opts = build_options(output_dir: blocking_file)
-        expect { described_class.new(opts) }
-          .to raise_error(RockBooks::Error, /could not be created/)
+        out_dir = File.join(dir, 'reports')
+        cli = described_class.new(build_options(output_dir: out_dir))
+        expect { cli.cmd_c }.to output(/HSBC Checking/).to_stdout
+        expect(File.exist?(out_dir)).to be false
       end
     end
 
@@ -140,6 +139,80 @@ RSpec.describe RockBooks::CommandLineInterface do
   end
 
   describe RockBooks::Main do
+    it 'checks directory option values for blankness without failing on invalid UTF-8 bytes' do
+      invalid_utf8 = (+"\xFFreports").force_encoding(Encoding::UTF_8)
+      expect(invalid_utf8.valid_encoding?).to be false
+      result = nil
+      main = described_class.new
+      expect { result = main.expand_dir_option(invalid_utf8, 'output directory', '-o', '--output_dir') }
+        .not_to raise_error
+      expect(result.b).to end_with("/\xFFreports".b)
+    end
+
+    it "rejects blank and '='-prefixed directory option values" do
+      original_argv = ARGV.dup
+      original_env = ENV['ROCKBOOKS_OPTIONS']
+      begin
+        ENV.delete('ROCKBOOKS_OPTIONS')
+        expect_invalid = ->(args, message) do
+          ARGV.replace([*args, 'w'])
+          expect { described_class.new.parse_command_line }
+            .to raise_error(OptionParser::InvalidArgument, message)
+        end
+
+        {
+          %w[-i --input_dir]   => 'input',
+          %w[-o --output_dir]  => 'output',
+          %w[-r --receipt_dir] => 'receipt',
+        }.each do |(short, long), name|
+          # Blank values, in the separate-argument forms and the attached forms
+          # (e.g. --output_dir="$UNSET" and -o="$UNSET"; OptionParser passes the latter as "=").
+          ['', '   '].each do |blank|
+            [[short, blank], [long, blank], ["#{long}=#{blank}"], ["#{short}=#{blank}"]].each do |args|
+              expect_invalid.(args, /#{name} directory must not be blank/)
+            end
+          end
+
+          # The short attached form passes "=DIR"; it is rejected, not created as "=DIR",
+          # as is any value starting with '=' (the handler cannot tell the forms apart).
+          # The message names the option's own forms and the ./=NAME workaround.
+          forms = "use #{short} DIR, #{short}DIR, or #{long}=DIR"
+          equals_message = %r{#{name} directory must not start with '='; #{forms} .*\./=NAME}
+          [["#{short}=x"], ["#{long}==x"], [short, '=x'], [long, '=x']].each do |args|
+            expect_invalid.(args, equals_message)
+          end
+        end
+
+        # The ./=NAME workaround is accepted.
+        ARGV.replace(['-o', './=x', 'c'])
+        expect(described_class.new.parse_command_line.output_dir).to eq(File.expand_path('=x'))
+
+        # Blank values from ROCKBOOKS_OPTIONS are rejected too.
+        ENV['ROCKBOOKS_OPTIONS'] = '-o ""'
+        ARGV.replace(['w'])
+        expect { described_class.new.parse_command_line }
+          .to raise_error(OptionParser::InvalidArgument, /output directory must not be blank/)
+        ENV.delete('ROCKBOOKS_OPTIONS')
+
+        # Like any invalid option, a blank one is rejected even when help is requested.
+        ARGV.replace(['-h', '-o', ''])
+        expect { described_class.new.parse_command_line }
+          .to raise_error(OptionParser::InvalidArgument, /output directory must not be blank/)
+
+        # Through Main#call: a clean message and a non-zero exit, with no backtrace.
+        ARGV.replace(['--output_dir=', 'w'])
+        expect do
+          expect { described_class.new.call }.to raise_error(SystemExit) { |e| expect(e.status).not_to eq(0) }
+        end.to output(
+          a_string_matching(/\A-+\ninvalid argument: --output_dir= \(output directory must not be blank\)/)
+            .and(satisfy { |s| !/\.rb:\d+/.match?(s) })
+        ).to_stderr
+      ensure
+        ARGV.replace(original_argv)
+        ENV['ROCKBOOKS_OPTIONS'] = original_env
+      end
+    end
+
     it 'parses command-line flags, ENV options, verbose output, and defaults cleanly' do
       original_argv = ARGV.dup
       original_env = ENV['ROCKBOOKS_OPTIONS']

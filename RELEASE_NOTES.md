@@ -33,6 +33,12 @@
   stylesheet.
 * Add an attribution and license notice (`assets/fonts/README.md`) for the
   bundled JetBrains Mono font (Apache-2.0).
+* Create the output directory only when writing reports: read-only commands
+  (such as `journals`, `chart_of_accounts`, `receipts`, and the shell) no longer
+  create an empty reports directory. A report directory that cannot be created,
+  or a report file that cannot be written (such as in an unwritable output
+  directory or on a full disk), now raises `RockBooks::Error` when reports are
+  written, instead of failing at startup or crashing with a backtrace.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
@@ -56,6 +62,18 @@
   * Aligned gemspec and README license metadata to Apache-2.0 (matching
     `LICENSE.txt`).
   * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).
+  * A blank `-i`/`--input_dir`, `-o`/`--output_dir`, or `-r`/`--receipt_dir`
+    value (e.g. from an unset shell variable) is now rejected as an invalid
+    argument instead of being treated as the current directory. Like other
+    invalid options, this also applies with `-h` or the `proj` command,
+    including values from `ROCKBOOKS_OPTIONS`. A directory value starting
+    with `=` is also rejected, in any form, rather than creating a directory
+    named `=DIR`: `OptionParser` passes `-o=DIR` as `=DIR`, and the forms
+    cannot be told apart. Write `-o DIR`, `-oDIR`, or `--output_dir=DIR`, or
+    `./=NAME` for a directory whose name starts with `=`.
+  * `BookSetReporter#progress_bar` is now created by each `generate` call
+    (so a reporter can run again after a failure) and is `nil` before the
+    first one.
   * `BsIsData#bal_sheet_data` now includes
     `sections[:equity][:current_period_retained_earnings]`, and
     `sections[:equity][:total]` includes that amount, so it no longer equals the

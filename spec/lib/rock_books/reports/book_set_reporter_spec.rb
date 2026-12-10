@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
 require 'tmpdir'
 require 'ostruct'
 require_relative '../../../../lib/rock_books/helpers/book_set_loader'
@@ -12,17 +13,25 @@ RSpec.describe RockBooks::BookSetReporter do
   end
   let(:sample_receipt_dir) { File.expand_path('../../../../sample_data/minimal/receipts', __dir__) }
 
+  def run_options_for(output_dir, do_receipts: true)
+    OpenStruct.new(
+      input_dir:         sample_input_dir,
+      output_dir:        output_dir,
+      receipt_dir:       sample_receipt_dir,
+      extra_output_line: true,
+      do_receipts:       do_receipts
+    )
+  end
+
+  # generate creates the reporter's progress bar, which captures $stderr at that
+  # moment, so run generate inside suppress_io (constructing the reporter needn't be).
+  def build_reporter(output_dir)
+    described_class.new(RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false)))
+  end
+
   it 'generates TXT, HTML, and PDF reports and index.html for sample_data/minimal' do
     Dir.mktmpdir do |output_dir|
-      run_options = OpenStruct.new(
-        input_dir:         sample_input_dir,
-        output_dir:        output_dir,
-        receipt_dir:       sample_receipt_dir,
-        extra_output_line: true,
-        do_receipts:       true
-      )
-
-      book_set = RockBooks::BookSetLoader.load(run_options)
+      book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
       suppress_io do
         reporter = described_class.new(book_set)
         reporter.generate
@@ -74,14 +83,7 @@ RSpec.describe RockBooks::BookSetReporter do
     Dir.mktmpdir do |base_dir|
       output_dirs = %w[run1 run2].map { |name| File.join(base_dir, name) }
       output_dirs.each do |output_dir|
-        run_options = OpenStruct.new(
-          input_dir:         sample_input_dir,
-          output_dir:        output_dir,
-          receipt_dir:       sample_receipt_dir,
-          extra_output_line: true,
-          do_receipts:       true
-        )
-        book_set = RockBooks::BookSetLoader.load(run_options)
+        book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
         report_time = Time.utc(2019, 1, 1) # as in bin/regenerate-sample-reports
         suppress_io { described_class.new(book_set, report_time: report_time).generate }
       end
@@ -172,6 +174,127 @@ RSpec.describe RockBooks::BookSetReporter do
     expect(entries_section).to include('Owner Equity')
     expect(entries_section).to include('Initial capital contribution')
     expect(report).not_to include('Amounts shown are s to specified accounts')
+  end
+
+  it 'creates a missing output directory, and raises RockBooks::Error if it cannot' do
+    Dir.mktmpdir do |dir|
+      new_dir = File.join(dir, 'new', 'reports')
+      suppress_io { build_reporter(new_dir).generate }
+      expect(File.exist?(File.join(new_dir, 'txt', 'balance_sheet.txt'))).to be true
+
+      expect_failure = ->(output_dir, message) do
+        suppress_io do
+          reporter = build_reporter(output_dir)
+          expect(reporter.progress_bar).to be_nil # created by generate
+          expect { reporter.generate }.to raise_error(RockBooks::Error, message)
+          # Nothing was drawn, so the bar is left untouched rather than stopped.
+          expect(reporter.progress_bar.current).to eq(0)
+          expect(reporter.progress_bar).not_to be_stopped
+        end
+      end
+
+      # The output directory itself is a regular file.
+      blocking_file = File.join(dir, 'not_a_dir')
+      File.write(blocking_file, 'x')
+      expect_failure.(blocking_file, /'#{Regexp.escape(blocking_file)}' is not a directory/)
+
+      # The output directory is a dangling symlink (File.exist? is false for it).
+      dangling_link = File.join(dir, 'dangling')
+      File.symlink(File.join(dir, 'no_such_target'), dangling_link)
+      expect_failure.(dangling_link, /'#{Regexp.escape(dangling_link)}' is not a directory/)
+
+      # A path with a null byte (possible only from a library caller).
+      expect_failure.("#{dir}/bad\0name", /could not be checked or created: .*null byte/)
+      expect_failure.(123, /could not be checked or created: no implicit conversion/)
+
+      # The output directory exists, but one of its format subdirectories is a file.
+      partial_dir = File.join(dir, 'partial')
+      FileUtils.mkdir_p(partial_dir)
+      partial_txt = File.join(partial_dir, 'txt')
+      File.write(partial_txt, 'x')
+      expect_failure.(partial_dir,
+        /tree under '#{Regexp.escape(partial_dir)}' could not be checked or created: .*txt/)
+
+      ['', nil, '   ', "\t"].each { |blank| expect_failure.(blank, /No output directory was specified/) }
+    end
+  end
+
+  describe 'with an existing output tree' do
+    it 'leaves the progress bar finished, not stopped, after a successful run' do
+      Dir.mktmpdir do |output_dir|
+        suppress_io do
+          reporter = build_reporter(output_dir)
+          reporter.generate
+          expect(reporter.progress_bar).to be_complete
+          expect(reporter.progress_bar).not_to be_stopped
+        end
+      end
+    end
+
+    # Each case makes one directory unwritable, so that the first write into it fails:
+    # html/index.html (written by create_index_html, before any report), the first
+    # per-report .txt and .pdf files, and the single-account .html reports (written
+    # by create_html_report).
+    {
+      'html'                => /index\.html/,
+      'txt'                 => /[^\/']+\.txt/,
+      'pdf'                 => /[^\/']+\.pdf/,
+      'html/single-account' => /[^\/']+\.html/,
+    }.each do |subdir, file_pattern|
+      it "raises RockBooks::Error naming the file when #{subdir} cannot be written to" do
+        skip 'root ignores directory permissions' if Process.uid.zero?
+
+        Dir.mktmpdir do |output_dir|
+          %w[txt pdf html].each do |format|
+            FileUtils.mkdir_p(File.join(output_dir, format, 'single-account'))
+          end
+          unwritable_dir = File.join(output_dir, subdir)
+          File.chmod(0o500, unwritable_dir)
+          begin
+            expected_message = %r{
+              \AReport\ file\ '#{Regexp.escape(unwritable_dir)}/#{file_pattern}'\ could\ not\ be\ written
+              .*incomplete.*Permission\ denied
+            }x
+            suppress_io do
+              reporter = build_reporter(output_dir)
+              expect { reporter.generate }.to raise_error(RockBooks::Error, expected_message)
+              expect(reporter.progress_bar).to be_stopped
+            end
+          ensure
+            File.chmod(0o700, unwritable_dir)
+          end
+        end
+      end
+    end
+
+    it 'does not report a report-page template read error as a write failure' do
+      Dir.mktmpdir do |output_dir|
+        allow(ErbHelper).to receive(:render_hashes).and_call_original
+        allow(ErbHelper).to receive(:render_hashes).with('html/report_page.html.erb', any_args)
+          .and_raise(Errno::ENOENT, 'report_page.html.erb')
+        suppress_io do
+          reporter = build_reporter(output_dir)
+          expect { reporter.generate }.to raise_error(Errno::ENOENT, /report_page\.html\.erb/)
+        end
+        expect(File.exist?(File.join(output_dir, 'html', 'index.html'))).to be true
+      end
+    end
+
+    it 'does not report a PDF rendering error (e.g. a missing font) as a write failure' do
+      Dir.mktmpdir do |output_dir|
+        suppress_io do
+          reporter = build_reporter(output_dir)
+          allow(reporter).to receive(:prawn_render_document).and_raise(Errno::ENOENT, 'font.ttf')
+          expect { reporter.generate }.to raise_error(Errno::ENOENT, /font\.ttf/)
+          expect(reporter.progress_bar).to be_stopped
+
+          # The same reporter can generate again, with a fresh progress bar.
+          allow(reporter).to receive(:prawn_render_document).and_call_original
+          reporter.generate
+          expect(reporter.progress_bar).to be_complete
+        end
+      end
+    end
   end
 
   it 'skips receipts report when do_receipts is false and HTML-escapes report content' do
