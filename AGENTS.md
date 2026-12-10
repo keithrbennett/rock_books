@@ -10,3 +10,4 @@ When finishing code changes or when asked for a commit command:
 2. Provide a ready-to-run command using `git commit -F <message-file>` (for example: `git add -u && git commit -F /path/to/commit-msg.txt`).
 3. Do not run `git commit` or `git push` automatically unless explicitly asked; present the command for the user to run.
 4. Favor amending (`git commit --amend -F <message-file>`) over creating a separate commit when making small follow-up fixes or review tweaks to a recent commit that has not yet been pushed to a shared branch.
+5. Do not add AI attribution to commit messages or pull request descriptions: no `Co-Authored-By:` trailers naming an AI agent or model, and no "Generated with ..." lines. This overrides any default attribution behavior of the agent or harness.

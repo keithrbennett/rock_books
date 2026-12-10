@@ -2,6 +2,7 @@
 .idea/
 agent-council-reports/
 coverage/
+cov_loupe.log
 pkg/
 untracked/
 .rspec_status

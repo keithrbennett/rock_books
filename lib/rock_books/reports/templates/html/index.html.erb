@@ -6,13 +6,16 @@
     <meta charset="utf-8">
     <title><%= ERB::Util.html_escape(entity) %> — Financial Reports</title>
 
-    <!--Bootstrap:-->
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.2.1/css/bootstrap.min.css" integrity="sha384-GJzZqFGwb1QTTN6wy59ffF1BuGJpLSa9DkKMp0DgiMDm4iYMj70gZWKYbI706tWS" crossorigin="anonymous">
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
-    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.2.1/js/bootstrap.min.js" integrity="sha384-B0UglyR+jN6CkvvICOB2joaf5I4l3gm9GU6Hc1og6Ls7i6U/mkkaduKaBhlAXv9k" crossorigin="anonymous"></script>
-
+    <!-- Self-contained: no external stylesheets or scripts, so the page works offline. -->
     <style>
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+
       body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 1rem;
+        line-height: 1.5;
         padding: 36px;
         background-color: #88c1f7;
         color: #01182d;
@@ -21,6 +24,17 @@
         margin: 0 auto !important;
       }
 
+      h1, h2, h4 {
+        margin-top: 0;
+        margin-bottom: 0.5rem;
+        font-weight: 500;
+        line-height: 1.2;
+      }
+
+      h1 { font-size: 2.5rem; }
+      h2 { font-size: 2rem; }
+      h4 { font-size: 1.5rem; }
+
       .top_heading {
           text-align: center;
       }
@@ -28,6 +42,48 @@
       h2 {
         margin-top: 32px;
         margin-bottom: 12px;
+      }
+
+      ul {
+        margin-top: 0;
+        margin-bottom: 1rem;
+      }
+
+      a {
+        color: #007bff;
+        text-decoration: none;
+      }
+
+      a:hover {
+        color: #0056b3;
+        text-decoration: underline;
+      }
+
+      .button {
+        display: inline-block;
+        padding: 0.375rem 0.75rem;
+        font-size: 1rem;
+        line-height: 1.5;
+        text-align: center;
+        vertical-align: middle;
+        color: #fff;
+        background-color: #007bff;
+        border: 1px solid #007bff;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .button:hover {
+        color: #fff;
+        background-color: #0069d9;
+        border-color: #0062cc;
+        text-decoration: none;
+      }
+
+      .panel {
+        padding: 1.25rem;
+        border-radius: 0.25rem;
       }
 
       .this_page_style {
@@ -44,6 +100,21 @@
       .section-row {
           display: flex;
           align-items: center;
+      }
+
+      /* Collapsible sections use native <details>/<summary>; hide the default disclosure marker. */
+      summary {
+        list-style: none;
+        cursor: pointer;
+      }
+
+      summary::-webkit-details-marker {
+        display: none;
+      }
+
+      summary:hover .button {
+        background-color: #0069d9;
+        border-color: #0062cc;
       }
     </style>
   </head>
@@ -63,8 +134,8 @@
 
     <h2>Financial Statements</h2>
     <div id="financial-statements">
-      <a href='balance_sheet.html' class="btn btn-primary">Balance Sheet</a>
-      <a href='income_statement.html' class="btn btn-primary">Income Statement</a>
+      <a href='balance_sheet.html' class="button">Balance Sheet</a>
+      <a href='income_statement.html' class="button">Income Statement</a>
     </div>
 
 
@@ -75,7 +146,7 @@
           link_dir_name = File.join('..', '..', name)
           test_dir_name = name
           if Dir.exist?(test_dir_name)
-            %Q{<a href="#{ERB::Util.html_escape(link_dir_name)}" class="btn btn-primary">#{ERB::Util.html_escape(caption)}</a>}
+            %Q{<a href="#{ERB::Util.html_escape(link_dir_name)}" class="button">#{ERB::Util.html_escape(caption)}</a>}
           end
         end
       %>
@@ -89,27 +160,23 @@
 
     <h2>All Transactions Reports</h2>
     <div id="all-transactions">
-      <a href="all_txns_by_acct.html" class="btn btn-primary">By Account</a>
-      <a href="all_txns_by_amount.html" class="btn btn-primary">By Amount</a>
-      <a href="all_txns_by_date.html" class="btn btn-primary">By Date</a>
+      <a href="all_txns_by_acct.html" class="button">By Account</a>
+      <a href="all_txns_by_amount.html" class="button">By Amount</a>
+      <a href="all_txns_by_date.html" class="button">By Date</a>
     </div>
 
-    <% collapsible_heading = ->(caption, href) do
-      target_id = href.delete_prefix('#')
+    <% collapsible_section_start = ->(caption, id) do
       %Q{
     <br /><br />
-    <div class="collapsible-heading section-row">
-      <a class="btn btn-primary lower_button_width" data-toggle="collapse" href="#{ERB::Util.html_escape(href)}" role="button" aria-expanded="false" aria-controls="#{ERB::Util.html_escape(target_id)}">
-        +/-
-      </a>
-      <h2 style="margin: 0px;">#{ERB::Util.html_escape(caption)}</h2>
-    </div>
+    <details id="#{ERB::Util.html_escape(id)}">
+      <summary class="section-row">
+        <span class="button lower_button_width">+/-</span>
+        <h2 style="margin: 0px;">#{ERB::Util.html_escape(caption)}</h2>
+      </summary>
     } end %>
 
-    <%= collapsible_heading.('Journal Reports', '#journal-reports') %>
-
-    <div class="collapse" id="journal-reports">
-      <div class="card card-body this_page_style">
+    <%= collapsible_section_start.('Journal Reports', 'journal-reports') %>
+      <div class="panel this_page_style">
         <ul>
           <% journals.each do |journal|
             filespec = journal.short_name + '.html' %>
@@ -117,12 +184,10 @@
           <% end %>
         </ul>
       </div>
-    </div>
+    </details>
 
-    <%= collapsible_heading.('Individual Accounts', '#individual-accounts') %>
-
-    <div class="collapse" id="individual-accounts">
-      <div class="card card-body  this_page_style">
+    <%= collapsible_section_start.('Individual Accounts', 'individual-accounts') %>
+      <div class="panel this_page_style">
         <ul>
         <%
             chart_of_accounts.accounts.each do |account|
@@ -133,36 +198,32 @@
         <% end %>
         </ul>
       </div>
-    </div>
+    </details>
 
     <% if receipts_enabled %>
-      <%= collapsible_heading.('Other', '#other') %>
-
-      <div class="collapse" id="other">
-        <div class="card card-body this_page_style">
+      <%= collapsible_section_start.('Other', 'other') %>
+        <div class="panel this_page_style">
           <ul>
             <li><a href="receipts.html" class="this_page_style">Missing and Existing Receipts</a></li>
           </ul>
         </div>
-      </div>
+      </details>
     <% end %>
 
-    <%= collapsible_heading.('Reports in PDF and Text Formats', '#other-formats') %>
-
-    <div class="collapse" id="other-formats">
-      <div class="card card-body this_page_style">
+    <%= collapsible_section_start.('Reports in PDF and Text Formats', 'other-formats') %>
+      <div class="panel this_page_style">
         <ul>
           <li><a href="../pdf" class="this_page_style">PDF Format</a></li>
           <li><a href="../txt" class="this_page_style">Text Format</a></li>
         </ul>
       </div>
-    </div>
+    </details>
 
 
     <br /><br />
 
     <div class="section-row">
-      <a class="btn btn-primary lower_button_width" href="../..">
+      <a class="button lower_button_width" href="../..">
         Browse
       </a>
       <h2 style="margin: 0px;">Browse All Data Files</h2>

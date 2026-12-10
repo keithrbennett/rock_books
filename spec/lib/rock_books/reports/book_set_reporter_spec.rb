@@ -45,6 +45,10 @@ RSpec.describe RockBooks::BookSetReporter do
       expect(index_html).to include('Balance Sheet')
       expect(index_html).to include('Income Statement')
       expect(index_html).to include('acct_ck.hsbc.html')
+      # The index page is self-contained, so it works offline: no scripts, external stylesheets,
+      # frames, plugins, or CSS imports. Images are allowed, but only from local paths.
+      expect(index_html).not_to match(/<script|<link|<iframe|<object|<embed|@import/i)
+      expect(index_html).not_to match(%r{\ssrc\s*=\s*["']?(?:https?:)?//|url\(\s*["']?(?:https?:)?//}i)
 
       balance_sheet_txt = File.read(File.join(output_dir, 'txt', 'balance_sheet.txt'))
       expect(balance_sheet_txt).to include('Balance Sheet')
@@ -180,8 +184,7 @@ RSpec.describe RockBooks::BookSetReporter do
       expect(index_html).to include('&lt;script&gt;alert(1)&lt;/script&gt;')
       expect(index_html).to include('Checking &lt;Journal&gt;')
       expect(index_html).not_to include('receipts.html')
-      expect(index_html).not_to include('href="#other"')
-      expect(index_html).not_to include('id="other"')
+      expect(index_html).not_to include('<details id="other"')
       comment_body = index_html[/<!--(.*?)-->/m, 1]
       expect(comment_body).not_to include('--')
 
@@ -202,8 +205,7 @@ RSpec.describe RockBooks::BookSetReporter do
         expect(nil_reporter.get_all_report_data).to have_key(:receipts)
         nil_index = File.read(File.join(nil_out_dir, 'html', 'index.html'))
         expect(nil_index).to include('receipts.html')
-        expect(nil_index).to include('href="#other"')
-        expect(nil_index).to include('id="other"')
+        expect(nil_index).to include('<details id="other"')
       end
 
       # TextReportHelper raises RockBooks::Error for an unknown account code
