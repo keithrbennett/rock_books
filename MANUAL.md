@@ -32,7 +32,7 @@ The directory tree will contain your data for a given entity for a single report
 Here are the subdirectories:
 
 * `rockbooks-inputs` - all input documents (chart of accounts, journals)
-* `rockbooks-reports` - all generated reports and web content
+* `rockbooks-reports` - all generated reports and web content. RockBooks overwrites reports each time it writes them, but never deletes any. Reports for accounts or journals that you have since removed therefore stay in this directory; to keep only current reports (for example, before zipping the directory for your accountant), delete this directory before writing reports.
 * `receipts` - receipts and invoices from vendors
 * `invoices` - sales invoices (not invoices from vendors)
 * `statements` - downloaded statements from financial institutions, etc.
