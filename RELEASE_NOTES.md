@@ -39,6 +39,12 @@
   or a report file that cannot be written (such as in an unwritable output
   directory or on a full disk), now raises `RockBooks::Error` when reports are
   written, instead of failing at startup or crashing with a backtrace.
+* Read and compile each report template once per process instead of on every
+  render (one run over the sample data compiled 11 templates 119 times). Report
+  output is unchanged; an edited bundled template now takes effect only in a new
+  process, such as after restarting the shell. Each template now gets an output
+  variable derived from its whole path, so a template rendered inside another
+  (other than inside itself) cannot overwrite that template's output.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
