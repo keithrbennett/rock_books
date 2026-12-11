@@ -13,8 +13,7 @@ file to an accountant, _who does not need any special software_ to view
 them...only a web browser.
 
 A supreme goal of this project is to give _you_ control over your data. Want to
-serialize it to YAML, JSON, CSV, or manipulate it in your custom code? No
-problem!
+serialize it to YAML or JSON, or manipulate it in your custom code? No problem!
 
 After entering the data in input files, a single command validates the input and
 generates the reports and home page. A `rockbooks-reports/html/index.html` file
