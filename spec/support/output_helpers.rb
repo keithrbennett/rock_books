@@ -4,7 +4,7 @@ require 'stringio'
 
 # Shared test helpers for capturing or suppressing output on stdout/stderr (adapted
 # from cov-loupe). They do not touch input ($stdin), hence the *_output names.
-module TestIOHelpers
+module TestOutputHelpers
   # Redirect stdout and stderr for the duration of the block.
   # Returns [block_return_value, stdout_string, stderr_string].
   def capture_output(swallow_exit: false)

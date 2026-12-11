@@ -7,7 +7,7 @@ SimpleCov.start do
 end
 
 require_relative '../lib/rock_books'
-require_relative 'support/io_helpers'
+require_relative 'support/output_helpers'
 
 
 RSpec.configure do |config|
@@ -21,5 +21,5 @@ RSpec.configure do |config|
     c.syntax = :expect
   end
 
-  config.include TestIOHelpers
+  config.include TestOutputHelpers
 end
