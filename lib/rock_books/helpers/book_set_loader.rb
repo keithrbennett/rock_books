@@ -104,7 +104,7 @@ module RockBooks
       validate_journal_file_count(journal_files, run_options.input_dir)
 
       chart_filespec = chart_of_account_files.first
-      chart_of_accounts = ChartOfAccounts.new(lines_by_file[chart_filespec], chart_filespec)
+      chart_of_accounts = ChartOfAccounts.new(lines_by_file[chart_filespec], filespec: chart_filespec)
       journals = journal_files.map do |filespec|
         Journal.new(chart_of_accounts, lines_by_file[filespec], filespec: filespec)
       end

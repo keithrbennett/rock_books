@@ -15,7 +15,7 @@ module RockBooks
       @start_date = context.chart_of_accounts.start_date
       @end_date = context.chart_of_accounts.end_date
       filter = JournalEntryFilters.date_on_or_before(end_date)
-      acct_amounts = Journal.acct_amounts_in_documents(context.journals, filter)
+      acct_amounts = Journal.acct_amounts_in_documents(context.journals, entries_filter: filter)
       # Frozen because the memoized section data is derived from it.
       @journals_acct_totals = AcctAmount.aggregate_amounts_by_account(acct_amounts).freeze
     end

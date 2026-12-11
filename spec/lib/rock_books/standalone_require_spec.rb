@@ -8,7 +8,7 @@ require 'open3'
 RSpec.describe 'requiring individual files on their own' do
   scripts = {
     'rock_books/types/acct_amount'       => 'RockBooks::AcctAmount.new(date, "ck", "1.5")',
-    'rock_books/documents/journal_entry' => 'RockBooks::JournalEntry.new(date)',
+    'rock_books/documents/journal_entry' => 'RockBooks::JournalEntry.new(date: date)',
   }
 
   scripts.each do |path, constructor|

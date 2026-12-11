@@ -13,14 +13,6 @@ require 'date' # Added for Date.parse
 RSpec.describe RockBooks::ReceiptsReportData do
   subject(:report_data) { described_class.new(all_entries: all_entries, receipt_dir: receipt_dir) }
 
-  let(:journal_entry_class) do
-    Class.new(RockBooks::JournalEntry) do
-      def self.[](date, acct_amounts, doc_short_name, description, receipts)
-        new(date, acct_amounts, doc_short_name, description, receipts)
-      end
-    end
-  end
-
   let(:all_entries) { [] }
   let(:receipt_dir) { Dir.mktmpdir }
 
@@ -36,13 +28,10 @@ RSpec.describe RockBooks::ReceiptsReportData do
   end
 
   def create_journal_entry(date_string, doc_short_name, receipts_array)
-    all_entries << journal_entry_class[
-      Date.parse(date_string),
-      [], # acct_amounts
-      doc_short_name,
-      'description',
-      receipts_array
-    ]
+    all_entries << RockBooks::JournalEntry.new(
+      date: Date.parse(date_string), doc_short_name: doc_short_name,
+      description: 'description', receipts: receipts_array
+    )
   end
 
   context 'when handling existing_receipts' do
@@ -135,8 +124,9 @@ RSpec.describe RockBooks::ReceiptsReportData do
         FileUtils.touch(File.join(nested_receipt_dir, '01', 'keep.pdf'))
 
         entries = [
-          journal_entry_class[Date.parse('2023-03-01'), [], 'journal_z', 'desc',
-            ['../secret.txt', '/01/keep.pdf', '01/nonexistent/../keep.pdf', "01/nul\0.pdf"]],
+          RockBooks::JournalEntry.new(date: Date.parse('2023-03-01'), doc_short_name: 'journal_z',
+            description: 'desc',
+            receipts: ['../secret.txt', '/01/keep.pdf', '01/nonexistent/../keep.pdf', "01/nul\0.pdf"]),
         ]
         result = described_class.new(all_entries: entries, receipt_dir: nested_receipt_dir).fetch
 
@@ -165,8 +155,8 @@ RSpec.describe RockBooks::ReceiptsReportData do
         File.symlink(outside, File.join(nested_receipt_dir, 'escape_link.pdf'))
 
         entries = [
-          journal_entry_class[Date.parse('2023-03-02'), [], 'journal_z', 'desc',
-            ['latest.pdf', 'escape_link.pdf', 'a:1.pdf']],
+          RockBooks::JournalEntry.new(date: Date.parse('2023-03-02'), doc_short_name: 'journal_z',
+            description: 'desc', receipts: ['latest.pdf', 'escape_link.pdf', 'a:1.pdf']),
         ]
         result = described_class.new(all_entries: entries, receipt_dir: nested_receipt_dir).fetch
 
@@ -178,7 +168,8 @@ RSpec.describe RockBooks::ReceiptsReportData do
         expect(result[:unused]).to be_empty
 
         # Also verify backslash-separated path resolves cleanly to 01/orig.pdf
-        bs_entries = [journal_entry_class[Date.parse('2023-03-02'), [], 'journal_z', 'desc', ['01\orig.pdf']]]
+        bs_entries = [RockBooks::JournalEntry.new(date: Date.parse('2023-03-02'), doc_short_name: 'journal_z',
+          description: 'desc', receipts: ['01\orig.pdf'])]
         bs_result = described_class.new(all_entries: bs_entries, receipt_dir: nested_receipt_dir).fetch
         expect(bs_result[:existing]).to eq([{ receipt: '01\orig.pdf', journal: 'journal_z' }])
       end

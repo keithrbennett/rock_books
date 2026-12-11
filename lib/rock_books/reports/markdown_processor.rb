@@ -40,7 +40,7 @@ module RockBooks
       Kramdown::Document.new(markdown_content.to_s, **KRAMDOWN_OPTIONS).to_html
     end
 
-    def self.render_pdf(pdf_filespec, markdown_content, metadata = {})
+    def self.render_pdf(pdf_filespec, markdown_content, metadata: {})
       Prawn::Fonts::AFM.hide_m17n_warning = true
       doc = Kramdown::Document.new(markdown_content.to_s, **KRAMDOWN_OPTIONS)
       safe_metadata = sanitize_metadata(metadata)

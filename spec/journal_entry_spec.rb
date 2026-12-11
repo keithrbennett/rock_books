@@ -34,9 +34,10 @@ module RockBooks
     it 'supports entry queries, totals, and sorting by amount and date' do
       d1 = Date.iso8601('2018-05-10')
       d2 = Date.iso8601('2018-05-05')
-      e1 = described_class.new(d1, [AcctAmount.new(d1, 'ck', -50.0), AcctAmount.new(d1, 'rent', 50.0)], 'ck')
-      e2 = described_class.new(d2, [AcctAmount.new(d2, 'ck', -200.0), AcctAmount.new(d2, 'supplies', 200.0)],
-        'ck')
+      e1 = described_class.new(date: d1, doc_short_name: 'ck',
+        acct_amounts: [AcctAmount.new(d1, 'ck', -50.0), AcctAmount.new(d1, 'rent', 50.0)])
+      e2 = described_class.new(date: d2, doc_short_name: 'ck',
+        acct_amounts: [AcctAmount.new(d2, 'ck', -200.0), AcctAmount.new(d2, 'supplies', 200.0)])
       entries = [e1, e2]
 
       expect(described_class.entries_acct_amounts(entries).size).to eq(4)
@@ -51,6 +52,28 @@ module RockBooks
 
       described_class.sort_entries_by_date!(entries)
       expect(entries).to eq([e2, e1])
+    end
+
+    it 'takes keyword arguments, requiring only date' do
+      date = Date.iso8601('2018-05-01')
+      entry = described_class.new(date: date)
+
+      expect(entry.to_a).to eq([date, [], nil, '', []])
+      expect { described_class.new(date) }.to raise_error(ArgumentError)
+      expect { described_class[date] }.to raise_error(ArgumentError)
+      expect(described_class[date: date]).to eq(entry)
+      expect { described_class.new(doc_short_name: 'ck') }
+        .to raise_error(ArgumentError, /missing keyword: :date/)
+    end
+
+    it 'stores receipts: and description: without the arguments before them' do
+      date = Date.iso8601('2018-05-01')
+      entry = described_class.new(date: date, receipts: ['r.pdf'], description: "Lunch\n")
+
+      expect(entry.receipts).to eq(['r.pdf'])
+      expect(entry.description).to eq("Lunch\n")
+      expect(entry.acct_amounts).to eq([])
+      expect(entry.doc_short_name).to be_nil
     end
   end
 end

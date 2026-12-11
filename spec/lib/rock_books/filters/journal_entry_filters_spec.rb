@@ -8,28 +8,28 @@ require_relative '../../../../lib/rock_books/types/acct_amount'
 RSpec.describe RockBooks::JournalEntryFilters do
   let(:e1) do
     RockBooks::JournalEntry.new(
-      Date.iso8601('2020-01-15'),
-      [RockBooks::AcctAmount.new(Date.iso8601('2020-01-15'), 'ck', -50.0),
+      date:           Date.iso8601('2020-01-15'),
+      acct_amounts:   [RockBooks::AcctAmount.new(Date.iso8601('2020-01-15'), 'ck', -50.0),
         RockBooks::AcctAmount.new(Date.iso8601('2020-01-15'), 'supplies', 50.0)],
-      'ck'
+      doc_short_name: 'ck'
     )
   end
 
   let(:e2) do
     RockBooks::JournalEntry.new(
-      Date.iso8601('2020-06-20'),
-      [RockBooks::AcctAmount.new(Date.iso8601('2020-06-20'), 'ck', -100.0),
+      date:           Date.iso8601('2020-06-20'),
+      acct_amounts:   [RockBooks::AcctAmount.new(Date.iso8601('2020-06-20'), 'ck', -100.0),
         RockBooks::AcctAmount.new(Date.iso8601('2020-06-20'), 'rent', 100.0)],
-      'ck'
+      doc_short_name: 'ck'
     )
   end
 
   let(:e3) do
     RockBooks::JournalEntry.new(
-      Date.iso8601('2021-01-15'),
-      [RockBooks::AcctAmount.new(Date.iso8601('2021-01-15'), 'visa', -25.0),
+      date:           Date.iso8601('2021-01-15'),
+      acct_amounts:   [RockBooks::AcctAmount.new(Date.iso8601('2021-01-15'), 'visa', -25.0),
         RockBooks::AcctAmount.new(Date.iso8601('2021-01-15'), 'supplies', 25.0)],
-      'visa'
+      doc_short_name: 'visa'
     )
   end
 

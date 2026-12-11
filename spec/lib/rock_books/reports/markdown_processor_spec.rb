@@ -134,7 +134,7 @@ RSpec.describe RockBooks::MarkdownProcessor do
     it 'renders headings, code blocks, blockquotes, horizontal rules, tables, and normalized accents' do
       Dir.mktmpdir do |dir|
         pdf_path = File.join(dir, 'sample.pdf')
-        described_class.render_pdf(pdf_path, sample_markdown, { Title: 'Quarterly Notes' })
+        described_class.render_pdf(pdf_path, sample_markdown, metadata: { Title: 'Quarterly Notes' })
 
         raw = File.binread(pdf_path)
         expect(raw.start_with?('%PDF-')).to be true
@@ -174,7 +174,7 @@ RSpec.describe RockBooks::MarkdownProcessor do
 
       Dir.mktmpdir do |dir|
         pdf_path = File.join(dir, 'long.pdf')
-        described_class.render_pdf(pdf_path, long_markdown, { Title: 'Long Doc' })
+        described_class.render_pdf(pdf_path, long_markdown, metadata: { Title: 'Long Doc' })
 
         bytes = File.binread(pdf_path)
         expect(bytes.start_with?('%PDF-')).to be true
@@ -190,7 +190,7 @@ RSpec.describe RockBooks::MarkdownProcessor do
 
       Dir.mktmpdir do |dir|
         pdf_path = File.join(dir, 'wrapped.pdf')
-        described_class.render_pdf(pdf_path, wrapped, { Title: "caf\xE9".b })
+        described_class.render_pdf(pdf_path, wrapped, metadata: { Title: "caf\xE9".b })
 
         extracted = extract_pdf_text(pdf_path)
         expect(extracted).to include('First line of paragraph. Second line with')
@@ -215,6 +215,14 @@ RSpec.describe RockBooks::MarkdownProcessor do
         FileUtils.mkdir_p(dir_target)
         expect { described_class.render_pdf(dir_target, '# Test') }.to raise_error(SystemCallError)
         expect(Dir.glob(File.join(dir, '*.tmp.*'))).to be_empty
+      end
+    end
+
+    it 'takes metadata as a keyword, rejecting a positional hash' do
+      Dir.mktmpdir do |dir|
+        pdf_path = File.join(dir, 'positional.pdf')
+        expect { described_class.render_pdf(pdf_path, '# T', { Title: 'T' }) }.to raise_error(ArgumentError)
+        expect(File.exist?(pdf_path)).to be false
       end
     end
   end

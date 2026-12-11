@@ -216,13 +216,33 @@ module RockBooks
       all_entries = described_class.entries_in_documents([j1, j2])
       expect(all_entries.map(&:doc_short_name)).to eq(%w[ck2 ck1])
 
-      filtered_entries = described_class.entries_in_documents([j1, j2], ->(e) { e.doc_short_name == 'ck1' })
+      filtered_entries = described_class.entries_in_documents([j1, j2],
+        filter: ->(e) { e.doc_short_name == 'ck1' })
       expect(filtered_entries.size).to eq(1)
 
-      filtered_amounts = described_class.acct_amounts_in_documents([j1, j2], nil,
-        AcctAmountFilters.account_code('supplies'))
+      filtered_amounts = described_class.acct_amounts_in_documents([j1, j2],
+        acct_amounts_filter: AcctAmountFilters.account_code('supplies'))
       expect(filtered_amounts.map(&:code)).to eq(['supplies'])
       expect(filtered_amounts.map(&:amount)).to eq([20.0])
+    end
+
+    it 'takes the entries_in_documents and acct_amounts_in_documents filters as keywords' do
+      journal = described_class.from_string(chart_of_accounts,
+        "@account_code: ck.hsbc\n@short_name: ck1\n2018-05-02 20.00 supplies\n" \
+        "2018-05-03 30.00 ship.exp\n")
+      later_entries = ->(entry) { entry.date == Date.iso8601('2018-05-03') }
+      supplies = AcctAmountFilters.account_code('supplies')
+
+      amounts = described_class.acct_amounts_in_documents([journal], entries_filter: later_entries)
+      expect(amounts.map(&:code)).to contain_exactly('ck.hsbc', 'ship.exp')
+      both = described_class.acct_amounts_in_documents([journal], entries_filter: later_entries,
+        acct_amounts_filter: supplies)
+      expect(both).to be_empty
+
+      expect { described_class.entries_in_documents([], ->(_e) { true }) }
+        .to raise_error(ArgumentError)
+      expect { described_class.acct_amounts_in_documents([], nil, supplies) }
+        .to raise_error(ArgumentError)
     end
 
     it 'parses indented directives correctly' do
@@ -277,9 +297,13 @@ module RockBooks
       expect(DateRangeError < RockBooks::Error).to be true
       expect(IncorrectSequenceError < RockBooks::Error).to be true
       expect(TransactionNotBalancedError < RockBooks::Error).to be true
-      err = DateRangeError.new(Date.iso8601('2020-01-01'), Date.iso8601('2019-01-01'),
-        Date.iso8601('2019-12-31'))
+      err = DateRangeError.new(date: Date.iso8601('2020-01-01'),
+        start_date: Date.iso8601('2019-01-01'), end_date: Date.iso8601('2019-12-31'))
       expect(err.message).to include('2020-01-01 is not within')
+      dates = %w[2020-01-01 2019-01-01 2019-12-31].map { |s| Date.iso8601(s) }
+      expect { DateRangeError.new(*dates) }.to raise_error(ArgumentError)
+      expect { DateRangeError.new(date: dates[0], start_date: dates[1]) }
+        .to raise_error(ArgumentError, /missing keyword: :end_date/)
 
       Dir.mktmpdir do |dir|
         acct_err_file = File.join(dir, 'bad_acct.txt')

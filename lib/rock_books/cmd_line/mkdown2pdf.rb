@@ -242,7 +242,7 @@ module RockBooks
 
         if need_pdf
           begin
-            MarkdownProcessor.render_pdf(pdf_path, content, { Title: entry.basename })
+            MarkdownProcessor.render_pdf(pdf_path, content, metadata: { Title: entry.basename })
             log("Wrote: #{pdf_path}")
           rescue => e
             @stderr.puts "Error (PDF): #{entry.source_path}: #{e.message}"

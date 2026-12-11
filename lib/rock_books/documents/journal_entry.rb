@@ -7,8 +7,8 @@ require_relative '../filters/acct_amount_filters'
 
 module RockBooks
   JournalEntry = Struct.new(:date, :acct_amounts, :doc_short_name, :description, :receipts) do
-    def initialize(date, acct_amounts = [], doc_short_name = nil, description = +'', receipts = [])
-      super
+    def initialize(date:, acct_amounts: [], doc_short_name: nil, description: +'', receipts: [])
+      super(date, acct_amounts, doc_short_name, description, receipts)
     end
 
     # Serializes as a JSON object (amounts as exact decimal strings via AcctAmount#to_json)

@@ -163,13 +163,13 @@ module RockBooks
       end
 
       unless chart_of_accounts.included_in_period?(date)
-        raise DateRangeError.new(date, chart_of_accounts.start_date,
-          chart_of_accounts.end_date, journal_entry_context)
+        raise DateRangeError.new(date: date, start_date: chart_of_accounts.start_date,
+          end_date: chart_of_accounts.end_date, extra_string: journal_entry_context)
       end
 
       acct_amounts = build_acct_amount_array(date, acct_amount_tokens)
       validate_transaction_is_balanced(acct_amounts)
-      JournalEntry.new(date, acct_amounts, journal.short_name)
+      JournalEntry.new(date: date, acct_amounts: acct_amounts, doc_short_name: journal.short_name)
     end
   end
 end

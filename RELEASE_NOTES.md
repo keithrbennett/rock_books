@@ -94,6 +94,20 @@
     longer has `Struct` methods such as `to_a`, `members`, or the setters).
     The one-argument `BsIsData.new(context)` and
     `MultidocTxnByAccountData.new(context)` are unchanged.
+  * More constructors and methods take keyword arguments:
+    * `JournalEntry.new(date:, acct_amounts: [], doc_short_name: nil,
+      description: '', receipts: [])` (only `date:` is required). The
+      positional Struct shorthand `JournalEntry[date, acct_amounts, ...]` no
+      longer works either; `JournalEntry[date: ...]` does.
+    * `Journal.entries_in_documents(documents, filter: nil)` and
+      `Journal.acct_amounts_in_documents(documents, entries_filter: nil,
+      acct_amounts_filter: nil)`, so the acct amounts filter can be given
+      without passing `nil` for the entries filter.
+    * `DateRangeError.new(date:, start_date:, end_date:, extra_string: nil)`.
+    * `ChartOfAccounts.new(input_lines, filespec: nil)`, matching
+      `Journal.new(chart_of_accounts, input_lines, filespec: nil)`.
+    * `MarkdownProcessor.render_pdf(pdf_filespec, markdown_content,
+      metadata: {})`, matching `render_html`'s `title:` keyword.
   * Aligned gemspec and README license metadata to Apache-2.0 (matching
     `LICENSE.txt`).
   * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).

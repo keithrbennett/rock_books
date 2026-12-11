@@ -6,7 +6,7 @@ module RockBooks
   class DateRangeError < Error
     attr_reader :date, :start_date, :end_date, :extra_string
 
-    def initialize(date, start_date, end_date, extra_string = nil)
+    def initialize(date:, start_date:, end_date:, extra_string: nil)
       @date = date
       @start_date = start_date
       @end_date = end_date

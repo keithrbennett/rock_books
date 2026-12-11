@@ -28,7 +28,7 @@ module RockBooks
 
     # Returns the entries in the specified documents, sorted by date and document short name,
     # optionally filtered with the specified filter.
-    def self.entries_in_documents(documents, filter = nil)
+    def self.entries_in_documents(documents, filter: nil)
       entries = documents.each_with_object([]) do |document, entries|
         entries << document.entries
       end.flatten
@@ -42,8 +42,8 @@ module RockBooks
       end
     end
 
-    def self.acct_amounts_in_documents(documents, entries_filter = nil, acct_amounts_filter = nil)
-      entries = entries_in_documents(documents, entries_filter)
+    def self.acct_amounts_in_documents(documents, entries_filter: nil, acct_amounts_filter: nil)
+      entries = entries_in_documents(documents, filter: entries_filter)
 
       acct_amounts = entries.each_with_object([]) do |entry, acct_amounts|
         acct_amounts << entry.acct_amounts

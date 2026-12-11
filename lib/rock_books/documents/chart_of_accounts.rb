@@ -14,14 +14,14 @@ module RockBooks
 
 
     def self.from_file(filespec)
-      new(File.readlines(filespec).map(&:chomp), filespec)
+      new(File.readlines(filespec).map(&:chomp), filespec: filespec)
     end
 
     def self.from_string(string)
       new(string.split("\n"))
     end
 
-    def initialize(input_lines, filespec = nil)
+    def initialize(input_lines, filespec: nil)
       @filespec = filespec
       @accounts = []
       @account_line_nums = {}
