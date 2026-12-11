@@ -10,9 +10,5 @@ module RockBooks
         doc_type_line.split(/^\s*@doc_type:/, 2).last.strip
       end
     end
-
-    module_function def find_document_type_in_file(filespec)
-      find_document_type(File.readlines(filespec).map(&:chomp))
-    end
   end
 end

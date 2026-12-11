@@ -5,11 +5,18 @@ require_relative '../documents/book_set'
 module RockBooks
   # Entry point is `load` method. Loads files in a directory to instantiate a BookSet.
   module BookSetLoader
-    # @return a hash whose keys are the filespecs and values are the document types
-    module_function def get_files_with_types(directory)
+    # @return a hash whose keys are the filespecs of the directory's *.txt files
+    #   and values are their lines, without line endings
+    module_function def read_input_files(directory)
       Dir[File.join(directory, '*.txt')].to_h do |filespec|
-        [filespec, ParseHelper.find_document_type_in_file(filespec)]
+        [filespec, File.readlines(filespec, chomp: true)]
       end
+    end
+
+    # @param lines_by_file a hash as returned by read_input_files
+    # @return a hash whose keys are the filespecs and values are the document types
+    module_function def document_types(lines_by_file)
+      lines_by_file.transform_values { |lines| ParseHelper.find_document_type(lines) }
     end
 
     module_function def validate_chart_account_count(chart_of_account_files)
@@ -85,7 +92,9 @@ module RockBooks
     # is the chart of accounts and which are journals.
     # To exclude a file, make the extension something other than .txt.
     module_function def load(run_options)
-      files_with_types = get_files_with_types(run_options.input_dir)
+      # Each file is read only once, so its type and its contents come from the same read.
+      lines_by_file = read_input_files(run_options.input_dir)
+      files_with_types = document_types(lines_by_file)
 
       chart_of_account_files = select_files_of_type(files_with_types, 'chart_of_accounts')
       validate_chart_account_count(chart_of_account_files)
@@ -94,8 +103,11 @@ module RockBooks
       journal_files = select_files_of_type(files_with_types, /journal/)
       validate_journal_file_count(journal_files, run_options.input_dir)
 
-      chart_of_accounts = ChartOfAccounts.from_file(chart_of_account_files.first)
-      journals = journal_files.map { |filespec| Journal.from_file(chart_of_accounts, filespec) }
+      chart_filespec = chart_of_account_files.first
+      chart_of_accounts = ChartOfAccounts.new(lines_by_file[chart_filespec], chart_filespec)
+      journals = journal_files.map do |filespec|
+        Journal.new(chart_of_accounts, lines_by_file[filespec], filespec: filespec)
+      end
       validate_journals(journals)
       BookSet.new(run_options, chart_of_accounts, journals)
     end

@@ -46,6 +46,9 @@
   `rockbooks --shell`). Each template now gets an output variable derived from
   its whole path within the templates directory, so a template rendered inside
   another (other than inside itself) cannot overwrite that template's output.
+* Read each input file once when loading a book set, instead of once to find
+  its `@doc_type` and again to parse it, so a file edited during loading can
+  no longer be typed from one version and parsed from another.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
@@ -66,6 +69,11 @@
     prose is no longer linked), and `href` path segments are URL-encoded.
   * Removed the unused `:journal_entry_context` member from `AcctAmount` and the
     unused `os` runtime dependency.
+  * Removed `ParseHelper.find_document_type_in_file` and
+    `BookSetLoader.get_files_with_types`, which read input files that
+    `BookSetLoader.load` then read again; `load` no longer uses them. Use
+    `BookSetLoader.read_input_files` with `BookSetLoader.document_types`
+    instead.
   * Aligned gemspec and README license metadata to Apache-2.0 (matching
     `LICENSE.txt`).
   * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).

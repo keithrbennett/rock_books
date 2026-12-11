@@ -39,6 +39,20 @@ RSpec.describe RockBooks::BookSetLoader do
     end
   end
 
+  it 'reads each input file only once when loading' do
+    Dir.mktmpdir do |out_dir|
+      opts = build_run_options(input_dir: sample_input_dir, output_dir: out_dir)
+      input_files = Dir[File.join(sample_input_dir, '*.txt')]
+      allow(File).to receive(:readlines).and_call_original
+
+      described_class.load(opts)
+
+      input_files.each do |filespec|
+        expect(File).to have_received(:readlines).with(filespec, any_args).once
+      end
+    end
+  end
+
   it 'raises RockBooks::Error when chart of accounts is missing' do
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, 'j.txt'), "@doc_type: journal\n")
