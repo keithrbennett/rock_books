@@ -94,20 +94,20 @@ module RockBooks
           .to raise_error(RockBooks::Error, /in '.*bad_chart\.txt' lacks required fields/)
       end
 
-      expect { suppress_io { described_class.from_string("#{sample_text}bad Z Invalid Type\n") } }
+      expect { suppress_output { described_class.from_string("#{sample_text}bad Z Invalid Type\n") } }
         .to raise_error(RockBooks::Error, /Account type of Z not valid.*line 8/)
 
-      expect { suppress_io { described_class.from_string("#{sample_text}bad! A Invalid Code\n") } }
+      expect { suppress_output { described_class.from_string("#{sample_text}bad! A Invalid Code\n") } }
         .to raise_error(RockBooks::Error, /may only contain.*line 8/)
 
-      expect { suppress_io { described_class.from_string("#{sample_text}#{sample_code} L Duplicate\n") } }
+      expect { suppress_output { described_class.from_string("#{sample_text}#{sample_code} L Duplicate\n") } }
         .to raise_error(RockBooks::Error,
           /Duplicate account code '#{sample_code}'.*\(line 8\); first defined on line 7/)
 
-      expect { suppress_io { described_class.from_string("#{sample_text}malformed_only_code\n") } }
+      expect { suppress_output { described_class.from_string("#{sample_text}malformed_only_code\n") } }
         .to raise_error(RockBooks::Error, /Malformed account line.*line 8/)
 
-      expect { suppress_io { described_class.from_string("#{sample_text}@bogus-dir: val\n") } }
+      expect { suppress_output { described_class.from_string("#{sample_text}@bogus-dir: val\n") } }
         .to raise_error(RockBooks::Error, /Unrecognized directive.*line 8/)
 
       indented_chart = described_class.from_string([

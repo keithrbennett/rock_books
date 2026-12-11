@@ -133,7 +133,7 @@ module RockBooks
       bad_account_code = '666'
       data = "@account_code: #{bad_account_code}\n2018-05-13 1.00  ship.exp"
       expect do
-        suppress_io do
+        suppress_output do
           described_class.from_string(chart_of_accounts, data)
         end
       end.to raise_error(AccountNotFoundError)
@@ -143,7 +143,7 @@ module RockBooks
       bad_account_code = '666'
       data = "@account_code: ck.hsbc\n2018-05-13 1.00  #{bad_account_code}"
       expect do
-        suppress_io do
+        suppress_output do
           described_class.from_string(chart_of_accounts, data)
         end
       end.to raise_error(AccountNotFoundError)
@@ -170,7 +170,7 @@ module RockBooks
     it 'raises the correct negative error when an unbalanced transaction is specified in debit journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n" \
         "@debit_or_credit: debit\n01  100.00  ship.exp  10.00\n"
-      create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
+      create_bad_journal = -> { suppress_output { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eql(BigDecimal('-90'))
       end
@@ -179,7 +179,7 @@ module RockBooks
     it 'raises the correct positive error when an unbalanced transaction is specified in credit journal' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n" \
         "@debit_or_credit: credit\n01  100.00  ship.exp  10.00\n"
-      create_bad_journal = -> { suppress_io { described_class.from_string(chart_of_accounts, data) } }
+      create_bad_journal = -> { suppress_output { described_class.from_string(chart_of_accounts, data) } }
       expect { create_bad_journal.() }.to raise_error(TransactionNotBalancedError) do |error|
         expect(error.discrepancy).to eql(BigDecimal('90'))
       end
@@ -198,7 +198,7 @@ module RockBooks
       journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.entries.first.receipts).to eq(['05/staples.pdf'])
 
-      expect { suppress_io { described_class.from_string(chart_of_accounts, "orphan description\n") } }
+      expect { suppress_output { described_class.from_string(chart_of_accounts, "orphan description\n") } }
         .to raise_error(RockBooks::Error, /Entry for this description cannot be found.*line 1/)
     end
 
@@ -241,19 +241,19 @@ module RockBooks
 
     it 'rejects invalid @debit_or_credit, unsafe @short_name, and unknown @ directives' do
       expect do
-        suppress_io { described_class.from_string(chart_of_accounts, "@debit_or_credit: Debit\n") }
+        suppress_output { described_class.from_string(chart_of_accounts, "@debit_or_credit: Debit\n") }
       end.to raise_error(RockBooks::Error, /Invalid @debit_or_credit/)
 
       expect do
-        suppress_io { described_class.from_string(chart_of_accounts, "@short_name: ../../evil\n") }
+        suppress_output { described_class.from_string(chart_of_accounts, "@short_name: ../../evil\n") }
       end.to raise_error(RockBooks::Error, /Journal short_name/)
 
       expect do
-        suppress_io { described_class.from_string(chart_of_accounts, "@short_name: .hidden\n") }
+        suppress_output { described_class.from_string(chart_of_accounts, "@short_name: .hidden\n") }
       end.to raise_error(RockBooks::Error, /Journal short_name/)
 
       expect do
-        suppress_io do
+        suppress_output do
           described_class.from_string(chart_of_accounts,
             "@account_code: ck.hsbc\n2018-05-01 10.00 supplies\n@foo-bar: ck.hsbc\n")
         end

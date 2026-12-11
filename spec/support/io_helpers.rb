@@ -2,11 +2,12 @@
 
 require 'stringio'
 
-# Shared test helpers for capturing or suppressing stdout/stderr (adapted from cov-loupe).
+# Shared test helpers for capturing or suppressing output on stdout/stderr (adapted
+# from cov-loupe). They do not touch input ($stdin), hence the *_output names.
 module TestIOHelpers
   # Redirect stdout and stderr for the duration of the block.
   # Returns [block_return_value, stdout_string, stderr_string].
-  def capture_io(swallow_exit: false)
+  def capture_output(swallow_exit: false)
     old_out, old_err = $stdout, $stderr
     $stdout = StringIO.new(String.new(encoding: Encoding::UTF_8))
     $stderr = StringIO.new(String.new(encoding: Encoding::UTF_8))
@@ -25,7 +26,7 @@ module TestIOHelpers
 
   # Redirect stdout and stderr to File::NULL for the duration of the block.
   # Uses a real File (not StringIO) so libraries like TTY::Screen/ProgressBar work cleanly.
-  def suppress_io
+  def suppress_output
     old_out, old_err = $stdout, $stderr
     File.open(File::NULL, 'w') do |dev_null|
       $stdout = dev_null
@@ -39,7 +40,7 @@ module TestIOHelpers
 
   # Capture only stderr for the duration of the block.
   def capture_stderr(&)
-    _result, _out, err = capture_io(swallow_exit: true, &)
+    _result, _out, err = capture_output(swallow_exit: true, &)
     err
   end
 end

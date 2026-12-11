@@ -128,7 +128,7 @@ RSpec.describe RockBooks::CommandLineInterface do
           expect { cli.process_command_line }.to output(/No operations specified/).to_stdout
 
           ARGV.replace(['bogus_cmd'])
-          expect { suppress_io { cli.process_command_line } }.to raise_error(RockBooks::CommandLineInterface::BadCommandError)
+          expect { suppress_output { cli.process_command_line } }.to raise_error(RockBooks::CommandLineInterface::BadCommandError)
           expect { cli.call }.to output(/Unrecognized command/).to_stdout
             .and raise_error(SystemExit) { |err| expect(err.status).to eq(-1) }
         ensure

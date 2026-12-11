@@ -24,7 +24,7 @@ RSpec.describe RockBooks::BookSetReporter do
   end
 
   # generate creates the reporter's progress bar, which captures $stderr at that
-  # moment, so run generate inside suppress_io (constructing the reporter needn't be).
+  # moment, so run generate inside suppress_output (constructing the reporter needn't be).
   def build_reporter(output_dir)
     described_class.new(RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false)))
   end
@@ -32,7 +32,7 @@ RSpec.describe RockBooks::BookSetReporter do
   it 'generates TXT, HTML, and PDF reports and index.html for sample_data/minimal' do
     Dir.mktmpdir do |output_dir|
       book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
-      suppress_io do
+      suppress_output do
         reporter = described_class.new(book_set)
         reporter.generate
       end
@@ -85,7 +85,7 @@ RSpec.describe RockBooks::BookSetReporter do
       output_dirs.each do |output_dir|
         book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
         report_time = Time.utc(2019, 1, 1) # as in bin/regenerate-sample-reports
-        suppress_io { described_class.new(book_set, report_time: report_time).generate }
+        suppress_output { described_class.new(book_set, report_time: report_time).generate }
       end
 
       balance_sheet_txt = File.read(File.join(output_dirs.first, 'txt', 'balance_sheet.txt'))
@@ -179,11 +179,11 @@ RSpec.describe RockBooks::BookSetReporter do
   it 'creates a missing output directory, and raises RockBooks::Error if it cannot' do
     Dir.mktmpdir do |dir|
       new_dir = File.join(dir, 'new', 'reports')
-      suppress_io { build_reporter(new_dir).generate }
+      suppress_output { build_reporter(new_dir).generate }
       expect(File.exist?(File.join(new_dir, 'txt', 'balance_sheet.txt'))).to be true
 
       expect_failure = ->(output_dir, message) do
-        suppress_io do
+        suppress_output do
           reporter = build_reporter(output_dir)
           expect(reporter.progress_bar).to be_nil # created by generate
           expect { reporter.generate }.to raise_error(RockBooks::Error, message)
@@ -222,7 +222,7 @@ RSpec.describe RockBooks::BookSetReporter do
   describe 'with an existing output tree' do
     it 'leaves the progress bar finished, not stopped, after a successful run' do
       Dir.mktmpdir do |output_dir|
-        suppress_io do
+        suppress_output do
           reporter = build_reporter(output_dir)
           reporter.generate
           expect(reporter.progress_bar).to be_complete
@@ -255,7 +255,7 @@ RSpec.describe RockBooks::BookSetReporter do
               \AReport\ file\ '#{Regexp.escape(unwritable_dir)}/#{file_pattern}'\ could\ not\ be\ written
               .*incomplete.*Permission\ denied
             }x
-            suppress_io do
+            suppress_output do
               reporter = build_reporter(output_dir)
               expect { reporter.generate }.to raise_error(RockBooks::Error, expected_message)
               expect(reporter.progress_bar).to be_stopped
@@ -272,7 +272,7 @@ RSpec.describe RockBooks::BookSetReporter do
         allow(ErbHelper).to receive(:render_hashes).and_call_original
         allow(ErbHelper).to receive(:render_hashes).with('html/report_page.html.erb', any_args)
           .and_raise(Errno::ENOENT, 'report_page.html.erb')
-        suppress_io do
+        suppress_output do
           reporter = build_reporter(output_dir)
           expect { reporter.generate }.to raise_error(Errno::ENOENT, /report_page\.html\.erb/)
         end
@@ -282,7 +282,7 @@ RSpec.describe RockBooks::BookSetReporter do
 
     it 'does not report a PDF rendering error (e.g. a missing font) as a write failure' do
       Dir.mktmpdir do |output_dir|
-        suppress_io do
+        suppress_output do
           reporter = build_reporter(output_dir)
           allow(reporter).to receive(:prawn_render_document).and_raise(Errno::ENOENT, 'font.ttf')
           expect { reporter.generate }.to raise_error(Errno::ENOENT, /font\.ttf/)
@@ -327,7 +327,7 @@ RSpec.describe RockBooks::BookSetReporter do
       )
       book_set = RockBooks::BookSet.new(run_options, chart, [journal])
       reporter = nil
-      suppress_io do
+      suppress_output do
         reporter = described_class.new(book_set)
         reporter.generate
       end
@@ -359,7 +359,7 @@ RSpec.describe RockBooks::BookSetReporter do
         nil_opts = OpenStruct.new(output_dir: nil_out_dir, receipt_dir: nil_out_dir, extra_output_line: true)
         nil_book_set = RockBooks::BookSet.new(nil_opts, chart, [journal])
         nil_reporter = nil
-        suppress_io do
+        suppress_output do
           nil_reporter = described_class.new(nil_book_set)
           nil_reporter.generate
         end
