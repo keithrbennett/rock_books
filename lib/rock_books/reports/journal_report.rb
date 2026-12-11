@@ -13,7 +13,7 @@ module RockBooks
     attr_accessor :context, :report_data
 
 
-    def initialize(report_data, report_context, _filter = nil)
+    def initialize(report_data, report_context)
       @report_data = report_data
       @context = report_context
     end

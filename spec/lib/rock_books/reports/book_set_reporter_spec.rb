@@ -135,8 +135,8 @@ RSpec.describe RockBooks::BookSetReporter do
     opts = OpenStruct.new(extra_output_line: true)
     book_set = RockBooks::BookSet.new(opts, chart, [journal])
     context = RockBooks::ReportContext.new(book_set)
-    data = RockBooks::JournalData.new(journal, context, nil).fetch
-    report = RockBooks::JournalReport.new(data, context, nil).generate
+    data = RockBooks::JournalData.new(journal, context).fetch
+    report = RockBooks::JournalReport.new(data, context).generate
 
     expect(report).to include('Office Depot split order')
     expect(report).to include('Supplies')
@@ -166,8 +166,8 @@ RSpec.describe RockBooks::BookSetReporter do
     opts = OpenStruct.new(extra_output_line: true)
     book_set = RockBooks::BookSet.new(opts, chart, [journal])
     context = RockBooks::ReportContext.new(book_set)
-    data = RockBooks::JournalData.new(journal, context, nil).fetch
-    report = RockBooks::JournalReport.new(data, context, nil).generate
+    data = RockBooks::JournalData.new(journal, context).fetch
+    report = RockBooks::JournalReport.new(data, context).generate
 
     entries_section = report.split('Totals').first
     expect(entries_section).to include('Checking')

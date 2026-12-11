@@ -6,20 +6,15 @@ require_relative '../../types/acct_amount'
 
 module RockBooks
   class JournalData
-    attr_reader :journal, :context, :filter
+    attr_reader :journal, :context
 
-    def initialize(journal, report_context, filter = nil)
+    def initialize(journal, report_context)
       @journal = journal
       @context = report_context
-      @filter = filter
     end
 
     def entries
-      return @entries if @entries
-
-      @entries = journal.entries
-      @entries = @entries.select { |entry| filter.(entry) } if filter
-      @entries
+      journal.entries
     end
 
     def fetch

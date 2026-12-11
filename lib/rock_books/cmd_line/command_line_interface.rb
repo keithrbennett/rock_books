@@ -12,8 +12,6 @@ require_relative '../helpers/book_set_loader'
 
 module RockBooks
   class CommandLineInterface
-    # Enable users to type methods of this class more conveniently:
-    include JournalEntryFilters
     extend Forwardable
 
     attr_reader :interactive_mode, :run_options, :verbose_mode
@@ -68,7 +66,6 @@ x[it]                     - exits this program (interactive shell mode only) (se
 When in interactive shell mode:
 * use quotes for string parameters such as method names.
 * for pry commands, use prefix `%`.
-* you can use the global variable $filter to filter reports
 
 ".freeze
 
@@ -263,7 +260,7 @@ When in interactive shell mode:
         raise Error, "Option 'all_reports' is only available in shell mode. Try 'write_reports'."
       end
 
-      os = OpenStruct.new(book_set.all_reports($filter))
+      os = OpenStruct.new(book_set.all_reports)
 
       # add hash methods for convenience
       def os.keys = to_h.keys
@@ -341,7 +338,7 @@ When in interactive shell mode:
     end
 
     def cmd_w
-      BookSetReporter.new(book_set, $filter).generate
+      BookSetReporter.new(book_set).generate
       nil
     end
 

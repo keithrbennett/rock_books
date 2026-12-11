@@ -131,7 +131,6 @@ x[it]                     - exits this program (interactive shell mode only) (se
 When in interactive shell mode:
 * use quotes for string parameters such as method names.
 * for pry commands, use prefix `%`.
-* you can use the global variable $filter to filter reports
 ```
 
 #### Rendering Markdown Notes (`mkdown2pdf`)

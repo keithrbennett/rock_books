@@ -78,6 +78,21 @@
     named `=DIR`: `OptionParser` passes `-o=DIR` as `=DIR`, and the forms
     cannot be told apart. Write `-o DIR`, `-oDIR`, or `--output_dir=DIR`, or
     `./=NAME` for a directory whose name starts with `=`.
+  * Removed the interactive shell's `$filter` global, which filtered the
+    journal and by-date/by-amount transaction reports (but not the balance
+    sheet, income statement, or account reports) for the `rep[orts]` and
+    `w[rite_reports]` commands. Also removed the `filter` parameters of
+    `BookSet#all_reports`, `BookSetReporter.new`, `JournalData.new`,
+    `MultidocTxnReportData.new`, and `JournalReport.new`, the
+    `JournalData#filter` and `BookSetReporter#filter` readers, the
+    `BookSet::FILTERS` alias for `JournalEntryFilters`, and the shell's bare
+    `JournalEntryFilters` helpers (`year`, `month`, `account_code`, etc.).
+    No report accepts a filter any more; in the shell, the helpers can still
+    filter entries directly, e.g.
+    `JournalEntryFilters.filter(book_set.all_entries,
+    JournalEntryFilters.year(2024))`. Passing the old
+    extra `filter` argument to any of these methods now raises
+    `ArgumentError`.
   * `BookSetReporter#progress_bar` is now created by each `generate` call
     (so a reporter can run again after a failure) and is `nil` before the
     first one.

@@ -28,7 +28,7 @@ module RockBooks
   class BookSetReporter
     extend Forwardable
 
-    attr_reader :book_set, :context, :filter, :output_dir, :progress_bar
+    attr_reader :book_set, :context, :output_dir, :progress_bar
 
     def_delegator :book_set, :all_entries
     def_delegator :book_set, :journals
@@ -40,10 +40,9 @@ module RockBooks
       'JetBrainsMono-Medium.ttf'))
 
 
-    def initialize(book_set, filter = nil, report_time: Time.now)
+    def initialize(book_set, report_time: Time.now)
       @book_set = book_set
       @output_dir = run_options.output_dir
-      @filter = filter
       @context = ReportContext.new(book_set, report_time: report_time)
     end
 
@@ -88,13 +87,13 @@ module RockBooks
       reports[:bs_is] = BsIsData.new(context)
 
       reports[:journals] = journals.to_h do |journal|
-        [journal.short_name, JournalData.new(journal, context, filter).fetch]
+        [journal.short_name, JournalData.new(journal, context).fetch]
       end
 
       reports[:txn_reports] = {
         by_account: MultidocTxnByAccountData.new(context).fetch,
-        by_date:    MultidocTxnReportData.new(context, :date, filter).fetch,
-        by_amount:  MultidocTxnReportData.new(context, :amount, filter).fetch,
+        by_date:    MultidocTxnReportData.new(context, :date).fetch,
+        by_amount:  MultidocTxnReportData.new(context, :amount).fetch,
       }
 
       reports[:single_accounts] = chart_of_accounts.accounts.to_h do |account|
@@ -122,8 +121,8 @@ module RockBooks
 
     private def do_journals
       journals.each do |journal|
-        report_data = JournalData.new(journal, context, filter).fetch
-        text_report = JournalReport.new(report_data, context, filter).generate
+        report_data = JournalData.new(journal, context).fetch
+        text_report = JournalReport.new(report_data, context).generate
         write_report(journal.short_name, text_report)
       end
     end
@@ -131,7 +130,7 @@ module RockBooks
 
     private def do_transaction_reports
       do_date_or_amount_report = ->(sort_field, short_name) do
-        data = MultidocTxnReportData.new(context, sort_field, filter).fetch
+        data = MultidocTxnReportData.new(context, sort_field).fetch
         text_report = MultidocTransactionReport.new(data, context).generate
         write_report(short_name, text_report)
       end

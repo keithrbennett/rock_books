@@ -46,10 +46,6 @@ Style/FetchEnvVar:
 Style/FormatStringToken:
   Enabled: false
 
-Style/GlobalVars:
-  AllowedVariables:
-    - $filter
-
 Style/MultilineBlockChain:
   Enabled: false
 

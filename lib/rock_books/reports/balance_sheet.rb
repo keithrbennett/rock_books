@@ -6,7 +6,7 @@ require_relative 'helpers/text_report_helper'
 module RockBooks
   # Reports the balance sheet as of the specified date.
   # Unlike other reports, we need to process transactions from the beginning of time
-  # in order to calculate the correct balances, so we ignore the global $filter.
+  # in order to calculate the correct balances.
   class BalanceSheet
     include TextReportHelper
     include ErbHelper

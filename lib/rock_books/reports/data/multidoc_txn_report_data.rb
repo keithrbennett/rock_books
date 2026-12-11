@@ -8,10 +8,10 @@ module RockBooks
   class MultidocTxnReportData
     attr_reader :context, :entries, :totals
 
-    def initialize(context, sort_by, filter = nil)
+    def initialize(context, sort_by)
       @context = context
-      @entries = fetch_entries(sort_by, filter)
-      @totals = fetch_totals(filter)
+      @entries = fetch_entries(sort_by)
+      @totals = fetch_totals
     end
 
     def fetch
@@ -23,8 +23,8 @@ module RockBooks
       }
     end
 
-    private def fetch_entries(sort_by, filter)
-      entries = Journal.entries_in_documents(context.journals, filter)
+    private def fetch_entries(sort_by)
+      entries = Journal.entries_in_documents(context.journals)
       if sort_by == :amount
         JournalEntry.sort_entries_by_amount_descending!(entries)
       else
@@ -33,8 +33,8 @@ module RockBooks
       entries
     end
 
-    private def fetch_totals(filter)
-      acct_amounts = Journal.acct_amounts_in_documents(context.journals, filter)
+    private def fetch_totals
+      acct_amounts = Journal.acct_amounts_in_documents(context.journals)
       AcctAmount.aggregate_amounts_by_account(acct_amounts)
     end
   end
