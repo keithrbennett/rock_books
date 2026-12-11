@@ -10,17 +10,17 @@ module RockBooks
     include TextReportHelper
     include ErbHelper
 
-    attr_accessor :context, :report_data
+    attr_accessor :context, :data
 
 
-    def initialize(report_data, report_context)
-      @report_data = report_data
-      @context = report_context
+    def initialize(data:, context:)
+      @data = data
+      @context = context
     end
 
     def generate
       presentation_context = template_presentation_context.merge(fn_format_entry: method(:format_entry))
-      ErbHelper.render_hashes('text/journal.txt.erb', report_data, presentation_context)
+      ErbHelper.render_hashes('text/journal.txt.erb', data, presentation_context)
     end
 
 
@@ -72,7 +72,7 @@ module RockBooks
 
 
     private def format_entry(entry)
-      if entry.acct_amounts.size > 2 || report_data[:doc_type] == 'general_journal'
+      if entry.acct_amounts.size > 2 || data[:doc_type] == 'general_journal'
         format_entry_with_split(entry)
       else
         format_entry_no_split(entry)

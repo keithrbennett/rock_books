@@ -11,8 +11,8 @@ module RockBooks
 
     attr_reader :context, :data
 
-    def initialize(report_context, metadata, run_options)
-      @context = report_context
+    def initialize(context:, metadata:, run_options:)
+      @context = context
       @data = {
         metadata:          metadata,
         journals:          context.journals,

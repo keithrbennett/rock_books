@@ -74,6 +74,26 @@
     `BookSetLoader.load` then read again; `load` no longer uses them. Use
     `BookSetLoader.read_input_files` with `BookSetLoader.document_types`
     instead.
+  * The text report classes (`BalanceSheet`, `IncomeStatement`,
+    `JournalReport`, `MultidocTransactionReport`,
+    `MultidocTransactionByAccountReport`, `ReceiptsReport`, and
+    `TxOneAccount`) now take keyword arguments: `new(data:, context:)`.
+    Positional calls raise `ArgumentError`. (Previously three of them took
+    `(report_context, data)` and four took `(data, report_context)`.)
+    `JournalReport#report_data` is renamed `JournalReport#data`, matching
+    the other report classes.
+  * The two-argument report data classes also take keyword arguments now:
+    `JournalData.new(journal:, context:)`,
+    `MultidocTxnReportData.new(context:, sort_by:)`,
+    `TxOneAccountData.new(context:, account_code:)`, and
+    `ReceiptsReportData.new(all_entries:, receipt_dir:)`. (`JournalData` and
+    `TxOneAccountData` took their context in different positions.) So do
+    `IndexHtmlPage.new(context:, metadata:, run_options:)` and
+    `BsIsSectionData.new(type:, context:, journals_acct_totals:)`
+    (`BsIsSectionData` is now a plain class rather than a Struct, so it no
+    longer has `Struct` methods such as `to_a`, `members`, or the setters).
+    The one-argument `BsIsData.new(context)` and
+    `MultidocTxnByAccountData.new(context)` are unchanged.
   * Aligned gemspec and README license metadata to Apache-2.0 (matching
     `LICENSE.txt`).
   * Requires Ruby `>= 3.3` (supports Ruby 3.3, 3.4, and 4.0).

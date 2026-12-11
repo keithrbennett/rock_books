@@ -15,9 +15,9 @@ module RockBooks
     attr_reader :context, :data
 
 
-    def initialize(data, report_context)
+    def initialize(data:, context:)
       @data = data
-      @context = report_context
+      @context = context
     end
 
     def account_total_line(account_code, account_total)

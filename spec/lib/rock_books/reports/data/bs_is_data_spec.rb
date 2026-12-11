@@ -77,7 +77,7 @@ RSpec.describe RockBooks::BsIsData do
     end
 
     it 'renders the current period retained earnings line and no balance check line' do
-      text = RockBooks::BalanceSheet.new(context, bs_is.bal_sheet_data).generate
+      text = RockBooks::BalanceSheet.new(data: bs_is.bal_sheet_data, context: context).generate
       label = Regexp.escape(RockBooks::BalanceSheet::CURRENT_PERIOD_RETAINED_EARNINGS_LABEL)
 
       expect(text).to match(/350\.00\s+#{label}/)
@@ -98,7 +98,7 @@ RSpec.describe RockBooks::BsIsData do
 
       it 'reduces equity by the loss and still balances' do
         data = bs_is.bal_sheet_data
-        text = RockBooks::BalanceSheet.new(context, data).generate
+        text = RockBooks::BalanceSheet.new(data: data, context: context).generate
         label = Regexp.escape(RockBooks::BalanceSheet::CURRENT_PERIOD_RETAINED_EARNINGS_LABEL)
 
         # Assets: 1000 + 500 + 200 - 700 = 1000; net loss: 500 - 700 = -200
@@ -126,7 +126,7 @@ RSpec.describe RockBooks::BsIsData do
 
       it 'does not count the closed net income twice' do
         data = bs_is.bal_sheet_data
-        text = RockBooks::BalanceSheet.new(context, data).generate
+        text = RockBooks::BalanceSheet.new(data: data, context: context).generate
 
         expect(data[:sections][:equity][:acct_totals]).to eq('equity' => 1350.0)
         expect(data[:sections][:equity][:current_period_retained_earnings]).to eq(0)
@@ -154,7 +154,7 @@ RSpec.describe RockBooks::BsIsData do
 
       it 'omits the zero current period retained earnings line' do
         data = bs_is.bal_sheet_data
-        text = RockBooks::BalanceSheet.new(context, data).generate
+        text = RockBooks::BalanceSheet.new(data: data, context: context).generate
 
         expect(data[:sections][:equity][:current_period_retained_earnings]).to eq(0)
         expect(data[:grand_total]).to eq(0)

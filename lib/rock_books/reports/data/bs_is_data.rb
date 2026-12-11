@@ -24,7 +24,9 @@ module RockBooks
       @section_data ||= {}
       # Frozen because the cached hashes are shared by every caller.
       @section_data[type] ||= begin
-        data = BsIsSectionData.new(type, context, journals_acct_totals).fetch
+        data = BsIsSectionData.new(
+          type: type, context: context, journals_acct_totals: journals_acct_totals
+        ).fetch
         data[:acct_totals].freeze
         data.freeze
       end

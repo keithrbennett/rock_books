@@ -43,7 +43,7 @@ RSpec.describe RockBooks::BalanceSheet do
     ['the current period retained earnings amount is nil', { current_period_retained_earnings: nil }],
   ].each do |description, equity_extra|
     it "renders without the current period retained earnings line when #{description}" do
-      text = described_class.new(context, data(section(equity_extra))).generate
+      text = described_class.new(data: data(section(equity_extra)), context: context).generate
 
       expect(text).to include('Equity')
       expect(text).not_to include(described_class::CURRENT_PERIOD_RETAINED_EARNINGS_LABEL)

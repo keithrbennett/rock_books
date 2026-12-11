@@ -3,8 +3,15 @@
 require_relative '../../constants'
 
 module RockBooks
-  BsIsSectionData = Struct.new(:type, :context, :journals_acct_totals)
   class BsIsSectionData
+    attr_reader :type, :context, :journals_acct_totals
+
+    def initialize(type:, context:, journals_acct_totals:)
+      @type = type
+      @context = context
+      @journals_acct_totals = journals_acct_totals
+    end
+
     def fetch
       {
         acct_totals: totals,

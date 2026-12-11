@@ -281,7 +281,7 @@ When in interactive shell mode:
         raise Error, 'Receipt processing was requested but has been disabled with --no-receipts.'
       end
 
-      data = ReceiptsReportData.new(all_entries, run_options.receipt_dir).fetch
+      data = ReceiptsReportData.new(all_entries: all_entries, receipt_dir: run_options.receipt_dir).fetch
 
       missing, existing, unused = data[:missing], data[:existing], data[:unused]
 

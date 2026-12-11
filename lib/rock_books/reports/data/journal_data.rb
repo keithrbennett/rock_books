@@ -8,9 +8,9 @@ module RockBooks
   class JournalData
     attr_reader :journal, :context
 
-    def initialize(journal, report_context)
+    def initialize(journal:, context:)
       @journal = journal
-      @context = report_context
+      @context = context
     end
 
     def entries

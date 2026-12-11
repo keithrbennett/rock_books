@@ -8,7 +8,7 @@ module RockBooks
   class ReceiptsReportData
     attr_reader :all_entries, :receipt_dir
 
-    def initialize(all_entries, receipt_dir)
+    def initialize(all_entries:, receipt_dir:)
       @all_entries = all_entries
       @receipt_dir = receipt_dir
     end

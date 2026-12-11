@@ -11,7 +11,7 @@ require 'date' # Added for Date.parse
 
 
 RSpec.describe RockBooks::ReceiptsReportData do
-  subject(:report_data) { described_class.new(all_entries, receipt_dir) }
+  subject(:report_data) { described_class.new(all_entries: all_entries, receipt_dir: receipt_dir) }
 
   let(:journal_entry_class) do
     Class.new(RockBooks::JournalEntry) do
@@ -138,7 +138,7 @@ RSpec.describe RockBooks::ReceiptsReportData do
           journal_entry_class[Date.parse('2023-03-01'), [], 'journal_z', 'desc',
             ['../secret.txt', '/01/keep.pdf', '01/nonexistent/../keep.pdf', "01/nul\0.pdf"]],
         ]
-        result = described_class.new(entries, nested_receipt_dir).fetch
+        result = described_class.new(all_entries: entries, receipt_dir: nested_receipt_dir).fetch
 
         expect(result[:unused]).to eq(['01/keep.pdf'])
         expect(result[:existing]).to be_empty
@@ -168,7 +168,7 @@ RSpec.describe RockBooks::ReceiptsReportData do
           journal_entry_class[Date.parse('2023-03-02'), [], 'journal_z', 'desc',
             ['latest.pdf', 'escape_link.pdf', 'a:1.pdf']],
         ]
-        result = described_class.new(entries, nested_receipt_dir).fetch
+        result = described_class.new(all_entries: entries, receipt_dir: nested_receipt_dir).fetch
 
         expect(result[:existing]).to eq([
           { receipt: 'a:1.pdf',    journal: 'journal_z' },
@@ -179,17 +179,18 @@ RSpec.describe RockBooks::ReceiptsReportData do
 
         # Also verify backslash-separated path resolves cleanly to 01/orig.pdf
         bs_entries = [journal_entry_class[Date.parse('2023-03-02'), [], 'journal_z', 'desc', ['01\orig.pdf']]]
-        bs_result = described_class.new(bs_entries, nested_receipt_dir).fetch
+        bs_result = described_class.new(all_entries: bs_entries, receipt_dir: nested_receipt_dir).fetch
         expect(bs_result[:existing]).to eq([{ receipt: '01\orig.pdf', journal: 'journal_z' }])
       end
     end
 
     it 'raises RockBooks::Error when receipt_dir is nil or empty and accepts empty Pathname dirs' do
-      expect { described_class.new([], nil).fetch }
+      expect { described_class.new(all_entries: [], receipt_dir: nil).fetch }
         .to raise_error(RockBooks::Error, /Receipt directory is not configured/)
 
       Dir.mktmpdir do |empty_dir|
-        expect(described_class.new([], Pathname.new(empty_dir)).fetch[:unused]).to eq([])
+        data = described_class.new(all_entries: [], receipt_dir: Pathname.new(empty_dir)).fetch
+        expect(data[:unused]).to eq([])
       end
     end
   end

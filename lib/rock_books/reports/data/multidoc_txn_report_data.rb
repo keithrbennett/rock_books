@@ -8,7 +8,7 @@ module RockBooks
   class MultidocTxnReportData
     attr_reader :context, :entries, :totals
 
-    def initialize(context, sort_by)
+    def initialize(context:, sort_by:)
       @context = context
       @entries = fetch_entries(sort_by)
       @totals = fetch_totals

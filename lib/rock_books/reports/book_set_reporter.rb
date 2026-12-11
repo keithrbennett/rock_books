@@ -87,21 +87,23 @@ module RockBooks
       reports[:bs_is] = BsIsData.new(context)
 
       reports[:journals] = journals.to_h do |journal|
-        [journal.short_name, JournalData.new(journal, context).fetch]
+        [journal.short_name, JournalData.new(journal: journal, context: context).fetch]
       end
 
       reports[:txn_reports] = {
         by_account: MultidocTxnByAccountData.new(context).fetch,
-        by_date:    MultidocTxnReportData.new(context, :date).fetch,
-        by_amount:  MultidocTxnReportData.new(context, :amount).fetch,
+        by_date:    MultidocTxnReportData.new(context: context, sort_by: :date).fetch,
+        by_amount:  MultidocTxnReportData.new(context: context, sort_by: :amount).fetch,
       }
 
       reports[:single_accounts] = chart_of_accounts.accounts.to_h do |account|
-        [account.code.to_sym, TxOneAccountData.new(context, account.code).fetch]
+        [account.code.to_sym, TxOneAccountData.new(context: context, account_code: account.code).fetch]
       end
 
       if receipts_enabled?
-        reports[:receipts] = ReceiptsReportData.new(book_set.all_entries, run_options.receipt_dir).fetch
+        reports[:receipts] = ReceiptsReportData.new(
+          all_entries: book_set.all_entries, receipt_dir: run_options.receipt_dir
+        ).fetch
       end
       reports
     end
@@ -111,18 +113,18 @@ module RockBooks
     private def do_statements
       bs_is_data = BsIsData.new(context)
 
-      bal_sheet_text_report = BalanceSheet.new(context, bs_is_data.bal_sheet_data).generate
+      bal_sheet_text_report = BalanceSheet.new(data: bs_is_data.bal_sheet_data, context: context).generate
       write_report(:balance_sheet, bal_sheet_text_report)
 
-      inc_stat_text_report = IncomeStatement.new(context, bs_is_data.inc_stat_data).generate
+      inc_stat_text_report = IncomeStatement.new(data: bs_is_data.inc_stat_data, context: context).generate
       write_report(:income_statement, inc_stat_text_report)
     end
 
 
     private def do_journals
       journals.each do |journal|
-        report_data = JournalData.new(journal, context).fetch
-        text_report = JournalReport.new(report_data, context).generate
+        report_data = JournalData.new(journal: journal, context: context).fetch
+        text_report = JournalReport.new(data: report_data, context: context).generate
         write_report(journal.short_name, text_report)
       end
     end
@@ -130,14 +132,14 @@ module RockBooks
 
     private def do_transaction_reports
       do_date_or_amount_report = ->(sort_field, short_name) do
-        data = MultidocTxnReportData.new(context, sort_field).fetch
-        text_report = MultidocTransactionReport.new(data, context).generate
+        data = MultidocTxnReportData.new(context: context, sort_by: sort_field).fetch
+        text_report = MultidocTransactionReport.new(data: data, context: context).generate
         write_report(short_name, text_report)
       end
 
       do_acct_report = -> do
         data = MultidocTxnByAccountData.new(context).fetch
-        text_report = MultidocTransactionByAccountReport.new(data, context).generate
+        text_report = MultidocTransactionByAccountReport.new(data: data, context: context).generate
         write_report(:all_txns_by_acct, text_report)
       end
 
@@ -150,16 +152,18 @@ module RockBooks
     private def do_single_account_reports
       chart_of_accounts.accounts.each do |account|
         short_name = ('acct_' + account.code).to_sym
-        data = TxOneAccountData.new(context, account.code).fetch
-        text_report = TxOneAccount.new(data, context).generate
+        data = TxOneAccountData.new(context: context, account_code: account.code).fetch
+        text_report = TxOneAccount.new(data: data, context: context).generate
         write_report(short_name, text_report, single_account: true)
       end
     end
 
 
     private def do_receipts_report
-      data = ReceiptsReportData.new(book_set.all_entries, run_options.receipt_dir).fetch
-      text_report = ReceiptsReport.new(context, data).generate
+      data = ReceiptsReportData.new(
+        all_entries: book_set.all_entries, receipt_dir: run_options.receipt_dir
+      ).fetch
+      text_report = ReceiptsReport.new(data: data, context: context).generate
       write_report(:receipts, text_report)
     end
 
@@ -275,7 +279,9 @@ module RockBooks
     private def create_index_html
       progress_bar.advance(caption: 'Generating index.html')
       filespec = build_filespec(output_dir, 'index', 'html')
-      content = IndexHtmlPage.new(context, html_metadata_comment('index.html'), run_options).generate
+      content = IndexHtmlPage.new(
+        context: context, metadata: html_metadata_comment('index.html'), run_options: run_options
+      ).generate
       write_output_file(filespec, content)
     end
   end
