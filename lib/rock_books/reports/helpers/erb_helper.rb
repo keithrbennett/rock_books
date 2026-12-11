@@ -5,9 +5,11 @@ require 'erb'
 module ErbHelper
   TEMPLATES_DIR = File.absolute_path(File.join(File.dirname(__FILE__), '..', 'templates'))
 
-  # Compiled templates, keyed by relative filespec. The templates ship with the gem and
-  # do not change while it runs, so each is read and compiled once per process, on
-  # first use (so an edited template takes effect only in a new process).
+  # Compiled templates, keyed by the filespec each was read from (TEMPLATES_DIR joined
+  # with the relative filespec), so a template is never served for another directory.
+  # The templates ship with the gem and do not change while it runs, so each is read
+  # and compiled once per process, on first use (so an edited template takes effect
+  # only in a new process).
   #
   # Reusing an ERB object is safe: ERB#result keeps no state of its own, but evaluates
   # the compiled source in the binding it is given. What a nested render must not share
@@ -22,20 +24,21 @@ module ErbHelper
   @templates = {}
 
   def self.erb_template(erb_relative_filespec)
-    @templates[erb_relative_filespec] ||= compile_template(erb_relative_filespec)
+    erb_filespec = File.join(TEMPLATES_DIR, erb_relative_filespec)
+    @templates[erb_filespec] ||= compile_template(erb_filespec, erb_relative_filespec)
   end
 
   # The instance variable a template writes its output to. Each character other than
   # an ASCII letter or digit is escaped as _<hex code>_ (e.g. text/_totals.txt.erb ->
-  # @outvar_text_2f__5f_totals_2e_txt_2e_erb), which can be decoded back to the path,
-  # so different paths never share a variable and templates nested in one another
-  # never overwrite each other's output. A template nested in itself still would.
+  # @outvar_text_2f__5f_totals_2e_txt_2e_erb), which can be decoded back to the
+  # relative filespec, so different filespecs never share a variable and templates
+  # nested in one another never overwrite each other's output. A template that renders
+  # itself under the same filespec still would.
   def self.output_variable_name(erb_relative_filespec)
     "@outvar_#{erb_relative_filespec.gsub(/[^a-zA-Z0-9]/) { |char| format('_%x_', char.ord) }}"
   end
 
-  def self.compile_template(erb_relative_filespec)
-    erb_filespec = File.join(TEMPLATES_DIR, erb_relative_filespec)
+  def self.compile_template(erb_filespec, erb_relative_filespec)
     ERB.new(File.read(erb_filespec), eoutvar: output_variable_name(erb_relative_filespec), trim_mode: '-')
   end
   private_class_method :compile_template
