@@ -106,6 +106,14 @@ RSpec.describe RockBooks::CommandLineInterface do
       end
     end
 
+    it 'does not load the book set when the receipts option is invalid' do
+      Dir.mktmpdir do |out_dir|
+        cli = described_class.new(build_options(output_dir: out_dir))
+        expect(RockBooks::BookSetLoader).not_to receive(:load)
+        expect { cli.cmd_rec(['z']) }.to raise_error(RockBooks::Error, /Invalid option for receipts/)
+      end
+    end
+
     it 'dispatches CLI commands, handles unknown commands, reload, receipts, and post_process' do
       Dir.mktmpdir do |out_dir|
         cli = described_class.new(build_options(output_dir: out_dir, interactive_mode: false))

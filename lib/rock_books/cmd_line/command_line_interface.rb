@@ -5,10 +5,11 @@ require 'ostruct'
 
 require_relative '../constants'
 require_relative '../errors/error'
-require_relative '../version'
-require_relative '../reports/data/receipts_report_data'
 require_relative '../reports/helpers/text_report_helper'
 require_relative '../helpers/book_set_loader'
+require_relative 'help_text'
+require_relative 'receipts_command'
+require_relative 'run_options_validator'
 
 module RockBooks
   class CommandLineInterface
@@ -37,38 +38,6 @@ module RockBooks
     # For conveniently finding the project on Github from the shell
     PROJECT_URL = 'https://github.com/keithrbennett/rock_books'
 
-    # Help text to be used when requested by 'h' command, in case of unrecognized or nonexistent command, etc.
-    HELP_TEXT = "
-Command Line Switches:                    [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
-
--e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
--h, --help                    show this help
--i, --input_dir DIR           input directory specification, default: '#{DEFAULT_INPUT_DIR}'
--o, --output_dir DIR          output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
--r, --receipt_dir DIR         receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
--s, --shell                   run in shell mode
--v, --[no-]verbose            verbose mode
-    --[no-]receipts           include or disable receipt reporting and validation
-
-Commands:
-
-rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
-rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
-w[rite_reports]           - write all reports to the output directory (see -o option)
-c[hart_of_accounts]       - chart of accounts
-h[elp]                    - prints this help
-jo[urnals]                - list of the journals' short names
-proj[ect_page]            - prints the RockBooks Github project page URL
-rel[oad_data]             - reload data from input files
-q[uit]                    - exits this program (interactive shell mode only) (see also 'x')
-x[it]                     - exits this program (interactive shell mode only) (see also 'q')
-
-When in interactive shell mode:
-* use quotes for string parameters such as method names.
-* for pry commands, use prefix `%`.
-
-".freeze
-
     def initialize(run_options)
       @run_options = run_options
       @interactive_mode = !!run_options.interactive_mode
@@ -79,50 +48,12 @@ When in interactive shell mode:
     end
 
     def validate_run_options(options)
-      if [
-        # the command requested was to show the project page
-        find_command_action(ARGV[0]) == find_command_action('proj'),
+      return if options.suppress_command_line_validation
 
-        options.suppress_command_line_validation,
-      ].any?
-        return  # do not validate
-      end
+      # The command to show the project page does not use the directories.
+      return if find_command_action(ARGV[0]) == find_command_action('proj')
 
-      validate_input_dir = -> do
-        File.directory?(options.input_dir) ? nil : "Input directory '#{options.input_dir}' does not exist. "
-      end
-
-      validate_receipt_dir = -> do
-        File.directory?(options.receipt_dir) ? nil :
-            "Receipts directory '#{options.receipt_dir}' does not exist. "
-      end
-
-      output = []
-      output << validate_input_dir.()
-      if RockBooks.receipts_enabled?(options)
-        output << validate_receipt_dir.()
-      end
-
-      output.compact!
-
-      unless output.empty?
-        message = <<~HEREDOC
-          #{output.compact.join("\n")}
-
-          Running this program assumes that you have:
-
-          * an input directory containing documents with your accounting data.#{' '}
-            The default directory for this is #{DEFAULT_INPUT_DIR} and can be overridden
-            with the -i/--input_dir option.
-
-          * Unless receipt handling is disabled with the --no-receipts option,
-            a directory where receipts can or will be stored.
-            The default directory for this is #{DEFAULT_RECEIPT_DIR} and can be overridden
-            with the -r/--receipt_dir option.
-
-        HEREDOC
-        raise Error, message
-      end
+      RunOptionsValidator.validate(options)
     end
 
     def print_help
@@ -273,7 +204,7 @@ When in interactive shell mode:
     end
 
     def cmd_proj
-      puts 'https://github.com/keithrbennett/rock_books'
+      puts PROJECT_URL
     end
 
     def cmd_rec(options)
@@ -281,60 +212,10 @@ When in interactive shell mode:
         raise Error, 'Receipt processing was requested but has been disabled with --no-receipts.'
       end
 
-      data = ReceiptsReportData.new(all_entries: all_entries, receipt_dir: run_options.receipt_dir).fetch
-
-      missing, existing, unused = data[:missing], data[:existing], data[:unused]
-
-      print_missing  = -> {
-        puts "\n\nMissing Receipts:"
-        ap missing
-      }
-      print_existing = -> {
-        puts "\n\nExisting Receipts:"
-        ap existing
-      }
-      print_unused   = -> {
-        puts "\n\nUnused Receipts:"
-        ap unused
-      }
-
-      case options.first.to_s
-        when 'a'  # all
-          if run_options.interactive_mode
-            data
-          else
-            print_missing.()
-            print_existing.()
-            print_unused.()
-          end
-
-        when 'm'
-          run_options.interactive_mode ? missing : print_missing.()
-
-        when 'e'
-          run_options.interactive_mode ? existing : print_existing.()
-
-        when 'u'
-          run_options.interactive_mode ? unused : print_unused.()
-
-        when 'x'
-          if run_options.interactive_mode
-            { missing: missing, unused: unused }
-          else
-            print_missing.()
-            print_unused.()
-          end
-
-        else
-          message = 'Invalid option for receipts. ' \
-            "Must be 'a' for all, 'm' for missing, 'e' for existing, 'u' for unused, " \
-            "or 'x' for errors (missing/unused)."
-          if run_options.interactive_mode
-            puts message
-          else
-            raise Error, message
-          end
-      end
+      ReceiptsCommand.new(
+        receipt_dir:      run_options.receipt_dir,
+        interactive_mode: interactive_mode
+      ).call(options.first) { all_entries }
     end
 
     def cmd_w

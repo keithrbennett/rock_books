@@ -59,6 +59,9 @@
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
+  * `CommandLineInterface::HELP_TEXT` is now `RockBooks::HELP_TEXT`. Command
+    line behavior is unchanged, except that an invalid `receipts` option is
+    now rejected before the book set is loaded.
   * `ChartOfAccounts#accounts` and its `Account` entries (including their code
     and name strings) are now frozen after parsing, and `ChartOfAccounts`'s
     parsing methods (`parse_line`, `parse_lines`, `parse_date`,

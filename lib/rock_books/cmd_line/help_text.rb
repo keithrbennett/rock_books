@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+require_relative '../constants'
+require_relative '../version'
+
+module RockBooks
+  # Printed by the 'h' command, and when a command is missing or unrecognized.
+  HELP_TEXT = "
+Command Line Switches:                    [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
+
+-e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
+-h, --help                    show this help
+-i, --input_dir DIR           input directory specification, default: '#{DEFAULT_INPUT_DIR}'
+-o, --output_dir DIR          output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
+-r, --receipt_dir DIR         receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
+-s, --shell                   run in shell mode
+-v, --[no-]verbose            verbose mode
+    --[no-]receipts           include or disable receipt reporting and validation
+
+Commands:
+
+rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
+rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
+w[rite_reports]           - write all reports to the output directory (see -o option)
+c[hart_of_accounts]       - chart of accounts
+h[elp]                    - prints this help
+jo[urnals]                - list of the journals' short names
+proj[ect_page]            - prints the RockBooks Github project page URL
+rel[oad_data]             - reload data from input files
+q[uit]                    - exits this program (interactive shell mode only) (see also 'x')
+x[it]                     - exits this program (interactive shell mode only) (see also 'q')
+
+When in interactive shell mode:
+* use quotes for string parameters such as method names.
+* for pry commands, use prefix `%`.
+
+".freeze
+end
