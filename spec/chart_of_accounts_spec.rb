@@ -195,5 +195,20 @@ module RockBooks
         e1 E Rent
       CHART
     end
+
+    describe '#similar_codes' do
+      let(:chart) { described_class.from_file(File.join(__dir__, 'samples', 'chart_of_accounts.txt')) }
+
+      it 'returns the codes resembling the passed code, or an empty array if there are none' do
+        expect(chart.similar_codes('supplis')).to eq(['supplies'])
+        expect(chart.similar_codes('zzzzz')).to eq([])
+        expect(chart.similar_codes('')).to eq([])
+      end
+
+      it 'returns an empty array when DidYouMean is not loaded' do
+        hide_const('DidYouMean')
+        expect(chart.similar_codes('supplis')).to eq([])
+      end
+    end
   end
 end

@@ -56,6 +56,8 @@
   every report and account. The new `BookSet#all_entries_by_amount` returns
   the entries sorted by descending amount; it is also available on
   `ReportContext`, along with `all_entries`.
+* Suggest similar account codes when a journal uses a code that is not in the
+  chart of accounts, e.g. `Did you mean 'supplies'?` for `supplis`.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**

@@ -150,6 +150,15 @@ module RockBooks
       @accounts_by_code[code]
     end
 
+    # Returns the codes most similar to the passed (presumably misspelled) code, best match first,
+    # or an empty array if there are none. DidYouMean is absent if Ruby was run with
+    # --disable=did_you_mean.
+    def similar_codes(code)
+      return [] unless defined?(DidYouMean::SpellChecker)
+
+      DidYouMean::SpellChecker.new(dictionary: @accounts_by_code.keys).correct(code)
+    end
+
     def type_for_code(code)
       found = account_for_code(code)
       found&.type

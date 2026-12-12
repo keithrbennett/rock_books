@@ -149,6 +149,45 @@ module RockBooks
       end.to raise_error(AccountNotFoundError)
     end
 
+    it 'suggests similar account codes when an account code does not exist' do
+      message_for = ->(data) do
+        suppress_output { fn_journal_from_string.(data) }
+      rescue AccountNotFoundError => e
+        e.message
+      end
+
+      # misspelled in the journal's main account, and in an entry
+      expect(message_for.('@account_code: ck.hsb')).to end_with(". Did you mean 'ck.hsbc'?")
+      expect(message_for.("@account_code: ck.hsbc\n2018-05-13 1.00  supplis"))
+        .to end_with(". Did you mean 'supplies'?")
+
+      # more than one similar code
+      expect(message_for.("@account_code: ck.hsbc\n2018-05-13 1.00  tr.m.x"))
+        .to end_with(". Did you mean 'tr.m.e' or 'tr.m.i'?")
+
+      # no similar code
+      expect(message_for.('@account_code: zzzzz')).to end_with("Line: '@account_code: zzzzz'")
+    end
+
+    it 'limits the number of similar account codes suggested' do
+      account_lines = (1000..1039).map { |code| "#{code} E Expense #{code}" }
+      chart = ChartOfAccounts.from_string(<<~CHART)
+        @doc_type: chart_of_accounts
+        @title: Numeric
+        @entity: Test
+        @start_date: 2018-01-01
+        @end_date: 2018-12-31
+        #{account_lines.join("\n")}
+      CHART
+      expect(chart.similar_codes('100').size).to be > AccountNotFoundError::MAX_SUGGESTIONS
+
+      expect { suppress_output { described_class.from_string(chart, '@account_code: 100') } }
+        .to raise_error(AccountNotFoundError) { |error|
+          suggestions = error.message[/Did you mean (.*)\?/, 1].split(' or ')
+          expect(suggestions.size).to eq(AccountNotFoundError::MAX_SUGGESTIONS)
+        }
+    end
+
     it 'totals exactly without float drift and rejects sub-cent amounts' do
       data = "@account_code: ck.hsbc\n@date_prefix: 2018-05-\n01  0.30  ship.exp  0.10  supplies  0.20\n"
       journal = described_class.from_string(chart_of_accounts, data)
