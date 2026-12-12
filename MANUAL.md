@@ -171,6 +171,26 @@ is `title:` without the `@`, which is accepted as description text. A
 as are common misspellings of it, since the entries after it would otherwise get
 the wrong dates.
 
+The `@doc_type` must be exactly `chart_of_accounts`, `journal`, or
+`general_journal`. A `.txt` file in the input directory with any other type, or
+with a malformed `@doc_type` line (e.g. `@doc_type journal`,
+`@doctype: journal`, or `doc_type: journal`), is an error. A `.txt` file with no
+such line, such as a file of notes, is ignored.
+
+Common misspellings of `@doc_type` (e.g. `@doc-type`, `@doc_typ`, or
+`@document_type`) are also errors, in notes as well as in journals and the chart
+of accounts, and even if the line is indented. If your notes must have a line
+that begins with one of these, or with `doc_type:`, begin the line with `#`, or
+give the file an extension other than `.txt`.
+
+Not all misspellings are detected, e.g. those without the `@`, such as
+`doctype: journal`, or less similar ones, such as `@doc: journal`. A file whose
+only `@doc_type` line is written that way is ignored.
+
+All `.txt` files in the input directory must be UTF-8 (or plain ASCII) text. If
+any are not, only those files are reported, and the others are not checked until
+that is corrected.
+
 #### Input Records
 
 Input records are records of a type appropriate to the document:

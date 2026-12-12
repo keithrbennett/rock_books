@@ -56,6 +56,22 @@ module RockBooks
       expect(sample_chart.doc_type).to eq('chart_of_accounts')
     end
 
+    it 'rejects an invalid or malformed doc_type, without also reporting it as missing' do
+      { 'jornal' => /Invalid.*'jornal' \(line 8\)/, 'journal' => /Invalid.*'journal' \(line 8\)/ }
+        .each do |type, message|
+          expect { described_class.from_string("#{sample_text}@doc_type: #{type}\n") }
+            .to raise_error(RockBooks::Error, message)
+        end
+      expect { described_class.from_string("#{sample_text}@doc_type chart_of_accounts\n") }
+        .to raise_error(RockBooks::Error, /Malformed directive.*line 8/)
+
+      without_type = sample_text.lines.grep_v(/@doc_type/).join
+      ['@doc_type: jornal', '@doctype: chart_of_accounts'].each do |line|
+        expect { described_class.from_string("#{without_type}#{line}\n") }
+          .to raise_error(RockBooks::Error) { |error| expect(error.errors.size).to eq(1) }
+      end
+    end
+
     it 'can read an account code and name' do
       expect(sample_chart.accounts).to eq([Account.new(sample_code, :asset, sample_name)])
     end

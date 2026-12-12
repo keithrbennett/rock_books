@@ -94,6 +94,21 @@
     an entry, such a line was silently added to the entry's description and
     otherwise ignored, so that, for example, later dates could get the wrong
     year.
+  * A `.txt` file in the input directory whose `@doc_type` is not exactly
+    `chart_of_accounts`, `journal`, or `general_journal`, or whose `@doc_type`
+    line is malformed (e.g. `@doc_type journal`, `@doctype: journal`, or
+    `doc_type: journal`), is now an error. Previously, such a file was silently
+    ignored, or, if its type contained `journal` (e.g. `generaljournal`),
+    loaded as a regular journal. A file of notes without such a line is still
+    ignored, but one with a line that begins with `doc_type:`, `@doc_type`, or a
+    common misspelling of the latter is not. `Journal` and `ChartOfAccounts`
+    also reject invalid and malformed `@doc_type` lines, including those like
+    `@doctype journal` that a journal previously accepted as description text.
+  * Input files are now always read as UTF-8, regardless of the locale. A UTF-8
+    byte order mark, which could hide the `@doc_type` line, is skipped, and a
+    file that is not valid UTF-8 is reported by name.
+  * `BookSetLoader.select_files_of_type` now takes one or more type names, not a
+    regular expression.
   * A chart of accounts whose `@start_date` is later than its `@end_date` is
     now an error.
   * `CommandLineInterface::HELP_TEXT` is now `RockBooks::HELP_TEXT`. Command

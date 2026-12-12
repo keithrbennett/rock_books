@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'tempfile'
 require 'tmpdir'
 require_relative 'spec_helper'
 require_relative 'samples'
@@ -39,6 +40,28 @@ module RockBooks
       doc_type = 'journal'
       data = '@doc_type: ' + doc_type
       expect(described_class.from_string(chart_of_accounts, data).doc_type).to eq(doc_type)
+    end
+
+    it 'shows the correct form when the doc_type directive is malformed or misspelled' do
+      ['@doctype: journal', '@document_type: journal', '@doctype journal', 'doc_type: journal'].each do |line|
+        message = /Malformed directive '#{line}' \(line 2\).*'@doc_type: value'/
+        expect { described_class.from_string(chart_of_accounts, "@doc_type: journal\n#{line}") }
+          .to raise_error(RockBooks::Error, message), line
+      end
+    end
+
+    it 'skips a byte order mark at the beginning of a file' do
+      Tempfile.create('journal') do |file|
+        file.write("\uFEFF@doc_type: journal\n")
+        file.close
+        expect(described_class.from_file(chart_of_accounts, file.path).doc_type).to eq('journal')
+      end
+    end
+
+    it 'rejects an invalid doc_type, even after a valid one' do
+      data = "@doc_type: general_journal\n@doc_type: jornal"
+      expect { described_class.from_string(chart_of_accounts, data) }
+        .to raise_error(RockBooks::Error, /Invalid journal @doc_type value 'jornal' \(line 2\)/)
     end
 
     it 'correctly parses a journal entry without a split and without a description' do

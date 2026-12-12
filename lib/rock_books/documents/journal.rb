@@ -9,6 +9,7 @@ require_relative '../errors/account_not_found_error'
 require_relative '../errors/error_collector'
 require_relative '../errors/missing_account_code_error'
 require_relative '../errors/missing_date_prefix_error'
+require_relative '../helpers/parse_helper'
 require_relative '../types/acct_amount'
 require_relative '../types/journal_entry_context'
 require_relative 'journal_entry'
@@ -22,7 +23,7 @@ module RockBooks
   # so descriptions cannot begin with a number.
   class Journal
     def self.from_file(chart_of_accounts, file)
-      new(chart_of_accounts, File.readlines(file).map(&:chomp), filespec: file)
+      new(chart_of_accounts, ParseHelper.read_lines(file), filespec: file)
     end
 
     def self.from_string(chart_of_accounts, string)
@@ -58,6 +59,7 @@ module RockBooks
     end
 
 
+    DOC_TYPES = %w[journal general_journal].freeze
     VALID_DEBIT_OR_CREDIT = %i[debit credit].freeze
     PERMITTED_SHORT_NAME_REGEX = /\A\w[\w.-]*\z/
 
@@ -73,14 +75,14 @@ module RockBooks
     # A directive, in error, that was probably intended to be @date_prefix. Captures its value.
     MISSPELLED_DATE_PREFIX_REGEX = /\A@?(?:#{DATE_PREFIX_NAME_REGEX}|prefix(?![\w.-]))[\s:]*(?<value>.*)\z/i
 
-    # Directives with the colon missing or misplaced, or the '@' missing. These would otherwise be taken for
+    # Directives, other than @doc_type (see ParseHelper), with the colon missing or misplaced, or the '@' missing. These would otherwise be taken for
     # description text. ('title:' without the '@' is not included, since a description could contain it, nor is
     # 'prefix' unless followed by what looks like a date prefix.)
     MALFORMED_DIRECTIVE_REGEX = /
       \A(
-        @(doc_type|title|short_name|account_code|debit_or_credit|prefix)(?![\w.-]) |
+        @(title|short_name|account_code|debit_or_credit|prefix)(?![\w.-]) |
         @#{DATE_PREFIX_NAME_REGEX} |
-        (doc_type|short_name|account_code|debit_or_credit)\s*: |
+        (short_name|account_code|debit_or_credit)\s*: |
         #{DATE_PREFIX_NAME_REGEX}\s*[:\d] |
         prefix\s*:?\s*\d{4}-
       )
@@ -129,7 +131,16 @@ module RockBooks
       file_fragment = filespec ? " in '#{filespec}'" : ''
       case stripped
       when /^@doc_type:/
-        @doc_type = stripped.split(/^@doc_type:/, 2).last.strip
+        candidate = stripped.split(/^@doc_type:/, 2).last.strip
+        unless DOC_TYPES.include?(candidate)
+          raise Error, "Invalid journal @doc_type value '#{candidate}'#{file_fragment} " \
+            "(line #{journal_entry_context.linenum}). Must be one of: #{DOC_TYPES.join(', ')}."
+        end
+
+        @doc_type = candidate
+      when ParseHelper::MALFORMED_DOC_TYPE_REGEX
+        raise Error, "Malformed directive '#{stripped}'#{file_fragment} " \
+          "(line #{journal_entry_context.linenum}). Must be in the form '@doc_type: value'."
       when /^@account_code:/
         @account_code = stripped.split(/^@account_code:/, 2).last.strip
 

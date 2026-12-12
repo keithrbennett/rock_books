@@ -65,12 +65,12 @@ RSpec.describe RockBooks::BookSetLoader do
     Dir.mktmpdir do |out_dir|
       opts = build_run_options(input_dir: sample_input_dir, output_dir: out_dir)
       input_files = Dir[File.join(sample_input_dir, '*.txt')]
-      allow(File).to receive(:readlines).and_call_original
+      allow(File).to receive(:binread).and_call_original
 
       described_class.load(opts)
 
       input_files.each do |filespec|
-        expect(File).to have_received(:readlines).with(filespec, any_args).once
+        expect(File).to have_received(:binread).with(filespec, any_args).once
       end
     end
   end
@@ -204,6 +204,80 @@ RSpec.describe RockBooks::BookSetLoader do
         []
       rescue RockBooks::Error => e
         e.errors.map(&:message)
+      end
+    end
+
+    describe 'document types' do
+      let(:journal) do
+        "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n2020-05-01 1.00 ck\n"
+      end
+
+      it 'reports every file whose @doc_type is not valid, with its line number' do
+        files = { 'chart.txt' => chart, 'j.txt' => journal }
+        ['jornal', 'generaljournal', 'Journal', 'journal # comment', ''].each_with_index do |type, index|
+          files["x#{index}.txt"] = "# comment\n@doc_type: #{type}\n"
+        end
+        expect(load_errors(files)).to match([
+          /Invalid @doc_type value 'jornal' in '.*x0\.txt' \(line 2\).*accounts, journal, general_journal/,
+          /'generaljournal' in '.*x1\.txt'/,
+          /'Journal' in '.*x2\.txt'/,
+          /'journal # comment' in '.*x3\.txt'/,
+          /'' in '.*x4\.txt'/,
+        ])
+      end
+
+      it 'reports a malformed @doc_type directive' do
+        [
+          '@doc_type journal', '@doc_type : journal', '@Doc_Type: journal', 'doc_type: journal',
+          '@doctype: journal', '@doc-type: journal', '@doc type: journal', '@DocType journal',
+          '@doc type journal', '@document type general_journal', '@doc type chart_of_accounts',
+          '@doc_typ: journal', '@doc_tpye: journal', '@doc_tyep: journal', '@document_type: journal'
+        ].each do |line|
+          expect(load_errors('chart.txt' => chart, 'j.txt' => journal, 'x.txt' => "\n  #{line}\n"))
+            .to match([/Malformed directive '#{line}' in '.*x\.txt' \(line 2\)/]), line
+        end
+      end
+
+      it 'ignores files that do not specify a @doc_type' do
+        notes = "Ask about the doc_type of this.\n# @doc_type: jornal\n@doc_types: none\n" \
+          "Doc type is optional.\ndoc_type is optional.\n@doc type is discussed here.\n" \
+          "@doc type journal is the usual one.\n@docs: none\n"
+        expect(load_errors('chart.txt' => chart, 'j.txt' => journal, 'n.txt' => notes, 'e.txt' => ''))
+          .to eq([])
+      end
+
+      it 'reports every invalid or malformed @doc_type line of a file, once each' do
+        other = journal.sub('@short_name: j', '@short_name: other')
+        expect(load_errors('chart.txt' => chart, 'j.txt' => journal,
+          'x.txt' => "@doc_type journal\n@doc_type: jornal\n"))
+          .to match([/Malformed.*line 1/, /'jornal'.*line 2/])
+        ['@doc_type journal', '@doc_type: jornal'].each do |line|
+          expect(load_errors('chart.txt' => chart, 'j.txt' => journal, 'x.txt' => "#{line}\n#{other}"))
+            .to match([/x\.txt' \(line 1\)/]), line
+          expect(load_errors('chart.txt' => "#{chart}#{line}\n", 'j.txt' => journal))
+            .to match([/chart\.txt' \(line 7\)/]), line
+        end
+      end
+
+      it 'recognizes a @doc_type preceded by a byte order mark' do
+        expect(load_errors('chart.txt' => "\uFEFF#{chart}", 'j.txt' => "\uFEFF#{journal}")).to eq([])
+        expect(load_errors('chart.txt' => chart, 'j.txt' => journal, 'x.txt' => "\uFEFF@doc_type: jornal\n"))
+          .to match([/'jornal'/])
+      end
+
+      it 'reports every file that is not valid UTF-8' do
+        utf16 = "\uFEFF#{journal}".encode('UTF-16LE').b
+        utf16_without_mark = journal.encode('UTF-16LE').b
+        expect(load_errors('chart.txt' => chart, 'a.txt' => utf16, 'b.txt' => "caf\xE9\n".b,
+          'c.txt' => utf16_without_mark))
+          .to match(%w[a b c].map { |name| /#{name}\.txt' is not valid UTF-8/ })
+      end
+
+      it 'reports an invalid type along with the errors in other files' do
+        expect(load_errors('chart.txt' => chart, 'j.txt' => "#{journal}2020-05-02 1.00 nosuch\n",
+          'x.txt' => "@doc_type: jornal\n")).to match([/'jornal'/, /'nosuch'/])
+        expect(load_errors('chart.txt' => chart.sub('chart_of', 'chart_for'), 'j.txt' => journal))
+          .to match([/'chart_for_accounts'/, /Chart of accounts file not found/])
       end
     end
 

@@ -7,15 +7,17 @@ require_relative '../types/account_type'
 require_relative '../errors/error'
 require_relative '../errors/error_collector'
 require_relative '../errors/date_range_error'
+require_relative '../helpers/parse_helper'
 
 module RockBooks
   class ChartOfAccounts
+    DOC_TYPE = 'chart_of_accounts'
     REQUIRED_FIELDS = %i[doc_type title accounts entity start_date end_date].freeze
     REQUIRED_FIELDS.each { |field| attr_reader(field) }
 
 
     def self.from_file(filespec)
-      new(File.readlines(filespec).map(&:chomp), filespec: filespec)
+      new(ParseHelper.read_lines(filespec), filespec: filespec)
     end
 
     def self.from_string(string)
@@ -95,7 +97,18 @@ module RockBooks
       location = line_num ? " (line #{line_num})" : ''
       case stripped
       when /^@doc_type:/
-        @doc_type = stripped.split(/^@doc_type:/, 2).last.strip
+        candidate = stripped.split(/^@doc_type:/, 2).last.strip
+        unless candidate == DOC_TYPE
+          @rejected_fields << :doc_type
+          raise Error, "Invalid chart of accounts @doc_type value '#{candidate}'" \
+            "#{file_fragment}#{location}. Must be '#{DOC_TYPE}'."
+        end
+
+        @doc_type = candidate
+      when ParseHelper::MALFORMED_DOC_TYPE_REGEX
+        @rejected_fields << :doc_type
+        raise Error, "Malformed directive '#{stripped}'#{file_fragment}#{location}. " \
+          "Must be in the form '@doc_type: value'."
       when /^@entity:/
         @entity = stripped.split(/^@entity:/, 2).last.strip
       when /^@title:/
