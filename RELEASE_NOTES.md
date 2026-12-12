@@ -51,6 +51,11 @@
   no longer be typed from one version and parsed from another.
 * Look up chart of accounts entries by code with a hash instead of scanning the
   account list on every call.
+* Sort the journal entries once by date, shared by the reports, and once by
+  amount, for the by-amount transaction report, instead of re-sorting them for
+  every report and account. The new `BookSet#all_entries_by_amount` returns
+  the entries sorted by descending amount; it is also available on
+  `ReportContext`, along with `all_entries`.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
@@ -58,6 +63,18 @@
     and name strings) are now frozen after parsing, and `ChartOfAccounts`'s
     parsing methods (`parse_line`, `parse_lines`, `parse_date`,
     `check_for_missing_fields`) are now private.
+  * `BookSet#all_entries` (`ae` in the shell) and the new
+    `BookSet#all_entries_by_amount` return frozen arrays shared by all
+    reports; sorting or otherwise changing them raises `FrozenError`. Use
+    `dup` (or a non-mutating method such as `sort_by`) to get a copy. The
+    same frozen arrays are the `:entries` values in the transaction report
+    data (`MultidocTxnReportData#fetch` and `MultidocTxnByAccountData#fetch`,
+    and so in `BookSet#all_reports`).
+  * `JournalEntry.sort_entries_by_date!` and
+    `JournalEntry.sort_entries_by_amount_descending!` are renamed
+    `JournalEntry.sorted_by_date` and
+    `JournalEntry.sorted_by_amount_descending`, and now return a new sorted
+    array instead of sorting their argument in place.
   * Stricter input validation: unknown identifier-shaped `@<name>:` directives
     (`/\A@[A-Za-z_][\w.-]*:/`, e.g., old `@account:` — use `@account_code:`),
     invalid `@debit_or_credit` values, malformed chart lines, duplicate chart

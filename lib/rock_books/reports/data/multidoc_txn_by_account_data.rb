@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../documents/journal'
+require_relative '../../documents/journal_entry'
 require_relative '../helpers/text_report_helper'
 
 module RockBooks
@@ -16,7 +16,7 @@ module RockBooks
     end
 
     def fetch
-      all_journal_entries = Journal.entries_in_documents(context.journals)
+      all_journal_entries = context.all_entries
       totals = AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(all_journal_entries))
       {
         journals:      context.journals,

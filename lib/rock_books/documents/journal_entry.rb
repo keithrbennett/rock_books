@@ -31,14 +31,16 @@ module RockBooks
       entries.sum(ZERO) { |entry| entry.total_for_code(account_code) }
     end
 
-    def self.sort_entries_by_amount_descending!(entries)
-      entries.sort_by! do |entry|
+    # Returns a new array; the argument is not modified.
+    def self.sorted_by_amount_descending(entries)
+      entries.sort_by do |entry|
         [-entry.total_absolute_value, entry.doc_short_name]
       end
     end
 
-    def self.sort_entries_by_date!(entries)
-      entries.sort_by! { |entry| [entry.date, entry.doc_short_name] }
+    # Returns a new array; the argument is not modified.
+    def self.sorted_by_date(entries)
+      entries.sort_by { |entry| [entry.date, entry.doc_short_name] }
     end
 
     def total_for_code(account_code)

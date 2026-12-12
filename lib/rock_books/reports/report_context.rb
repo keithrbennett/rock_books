@@ -8,6 +8,8 @@ module RockBooks
 
     attr_reader :book_set, :report_time
 
+    def_delegator :book_set, :all_entries
+    def_delegator :book_set, :all_entries_by_amount
     def_delegator :book_set, :chart_of_accounts
     def_delegator :book_set, :extra_output_line
     def_delegator :book_set, :journals

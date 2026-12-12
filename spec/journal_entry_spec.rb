@@ -47,11 +47,9 @@ module RockBooks
       expect(e1.contains_account?('rent')).to be true
       expect(e1.contains_account?('supplies')).to be false
 
-      described_class.sort_entries_by_amount_descending!(entries)
-      expect(entries).to eq([e2, e1])
-
-      described_class.sort_entries_by_date!(entries)
-      expect(entries).to eq([e2, e1])
+      expect(described_class.sorted_by_amount_descending(entries)).to eq([e2, e1])
+      expect(described_class.sorted_by_date(entries)).to eq([e2, e1])
+      expect(entries).to eq([e1, e2]) # not modified
     end
 
     it 'takes keyword arguments, requiring only date' do

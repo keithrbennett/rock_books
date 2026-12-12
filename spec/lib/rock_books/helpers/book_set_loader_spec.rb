@@ -39,6 +39,28 @@ RSpec.describe RockBooks::BookSetLoader do
     end
   end
 
+  it 'sorts the entries once per order, sharing frozen arrays with the report data' do
+    Dir.mktmpdir do |out_dir|
+      book_set = described_class.load(build_run_options(input_dir: sample_input_dir, output_dir: out_dir))
+      allow(RockBooks::JournalEntry).to receive(:sorted_by_date).and_call_original
+      allow(RockBooks::JournalEntry).to receive(:sorted_by_amount_descending).and_call_original
+
+      expect(book_set.all_entries).to be_frozen
+      expect(book_set.all_entries_by_amount).to be_frozen
+      expect(book_set.all_entries_by_amount).to match_array(book_set.all_entries)
+      expect(book_set.all_acct_amounts).not_to be_empty
+      reports = book_set.all_reports
+
+      expect(RockBooks::JournalEntry).to have_received(:sorted_by_date).once
+      expect(RockBooks::JournalEntry).to have_received(:sorted_by_amount_descending).once
+      by_date = reports[:txn_reports][:by_date]
+      by_amount = reports[:txn_reports][:by_amount]
+      expect(by_date[:entries]).to equal(book_set.all_entries)
+      expect(by_amount[:entries]).to equal(book_set.all_entries_by_amount)
+      expect(by_amount[:totals].keys).to eq(by_date[:totals].keys)
+    end
+  end
+
   it 'reads each input file only once when loading' do
     Dir.mktmpdir do |out_dir|
       opts = build_run_options(input_dir: sample_input_dir, output_dir: out_dir)

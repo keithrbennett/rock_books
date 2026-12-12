@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../documents/journal'
 require_relative '../../documents/journal_entry'
 
 module RockBooks
@@ -24,18 +23,13 @@ module RockBooks
     end
 
     private def fetch_entries(sort_by)
-      entries = Journal.entries_in_documents(context.journals)
-      if sort_by == :amount
-        JournalEntry.sort_entries_by_amount_descending!(entries)
-      else
-        JournalEntry.sort_entries_by_date!(entries)
-      end
-      entries
+      sort_by == :amount ? context.all_entries_by_amount : context.all_entries
     end
 
+    # From the date-ordered entries for both sort orders, so that the totals hash
+    # has the same key order in the by-date and by-amount report data.
     private def fetch_totals
-      acct_amounts = Journal.acct_amounts_in_documents(context.journals)
-      AcctAmount.aggregate_amounts_by_account(acct_amounts)
+      AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(context.all_entries))
     end
   end
 end

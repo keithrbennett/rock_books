@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../documents/journal'
-require_relative '../../filters/journal_entry_filters'
+require_relative '../../documents/journal_entry'
 require_relative '../helpers/text_report_helper'
 
 module RockBooks
@@ -20,8 +19,8 @@ module RockBooks
     def fetch
       account = context.chart_of_accounts.account_for_code(account_code)
       account_string = "#{account.code} -- #{account.name}  (#{account.type.to_s.capitalize})"
-      account_filter = JournalEntryFilters.account_code(account_code)
-      entries = Journal.entries_in_documents(context.journals, filter: account_filter)
+      # select keeps the date order of all_entries, so no sort is needed.
+      entries = JournalEntry.entries_containing_account_code(context.all_entries, account_code)
       account_total = JournalEntry.total_for_code(entries, account_code)
       totals = AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries))
 

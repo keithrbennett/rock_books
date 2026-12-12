@@ -5,6 +5,7 @@ require 'amazing_print'
 require_relative '../constants'
 require_relative 'chart_of_accounts'
 require_relative 'journal'
+require_relative 'journal_entry'
 require_relative '../helpers/parse_helper'
 require_relative '../reports/book_set_reporter'
 
@@ -28,11 +29,18 @@ module RockBooks
 
 
     def all_acct_amounts
-      @all_acct_amounts ||= Journal.acct_amounts_in_documents(journals)
+      @all_acct_amounts ||= JournalEntry.entries_acct_amounts(all_entries)
     end
 
+    # All entries, sorted by date and document short name. The reports share this
+    # array, so it is sorted only once; it is frozen so that no caller can reorder it.
     def all_entries
-      @all_entries ||= Journal.entries_in_documents(journals)
+      @all_entries ||= Journal.entries_in_documents(journals).freeze
+    end
+
+    # All entries, sorted by descending amount; frozen and shared, like all_entries.
+    def all_entries_by_amount
+      @all_entries_by_amount ||= JournalEntry.sorted_by_amount_descending(all_entries).freeze
     end
 
     def all_reports

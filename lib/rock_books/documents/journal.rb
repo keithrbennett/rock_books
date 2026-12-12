@@ -37,9 +37,7 @@ module RockBooks
         entries = entries.select { |entry| filter.(entry) }
       end
 
-      entries.sort_by do |entry|
-        [entry.date, entry.doc_short_name]
-      end
+      JournalEntry.sorted_by_date(entries)
     end
 
     def self.acct_amounts_in_documents(documents, entries_filter: nil, acct_amounts_filter: nil)
