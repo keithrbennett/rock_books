@@ -103,6 +103,25 @@ of the assets, liabilities, and equity accounts at the beginning of the
 reporting period (usually a year). A sample general journal is at
 [sample_data/minimal/rockbooks-inputs/2018-xyz-general-journal.txt](sample_data/minimal/rockbooks-inputs/2018-xyz-general-journal.txt).
 
+To enter beginning balances, record a single entry dated the first day of the
+reporting period. For example, in a general journal whose `@date_prefix` is
+`2018-`:
+
+```
+01-01  ck.hsbc  5000.00  cc.hsbc.visa  -800.00  own.equity  -1000.00  ret.earn  -3200.00
+Beginning balances
+```
+
+Debits are positive and credits are negative, so assets are normally positive,
+and liabilities and equity negative. As with any entry, the amounts must add up
+to zero. If you are copying the balances from the previous period's balance
+sheet, reverse the signs of the liabilities and equity, and add the "Current
+Period Retained Earnings (Tentative)" amount, if any, to retained earnings.
+Income and expense accounts start each period at zero, so omit them.
+
+The reports will show this entry as a transaction on that day; the description
+distinguishes it from the period's activity.
+
 The general journal is a special case of journal because transactions in it do
 not have an implied account (e.g. the checking account for a checking account
 journal); both sides of the transaction need to be explicitly specified. This is

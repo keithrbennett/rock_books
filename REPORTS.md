@@ -66,10 +66,10 @@ _per transaction_, and this might be how you prefer to view them.
 
 ## Beginning Account Balances
 
-Currently the software does not differentiate between an account's initial
-balance and a transaction on the first day of a period. That is, there is no
-implementation of beginning balances; one simulates this by recording a
-transaction in the general journal on January 1st.
+An account's beginning balance is recorded as a general journal entry on the
+first day of the reporting period (usually January 1st), normally with a
+description such as "Beginning balances". The reports therefore list it along
+with that day's transactions, and include it in their totals.
 
 ## HTML, PDF, and Text Formats
 
