@@ -18,10 +18,12 @@ serialize it to YAML or JSON, or manipulate it in your custom code? No problem!
 After entering the data in input files, a single command validates the input and
 generates the reports and home page. A `rockbooks-reports/html/index.html` file
 is generated that links to the reports, input documents, receipts, invoices,
-statements, worksheets, etc., in a unified interface. This `index.html` is
-intended to be opened locally using a `file:///` URL (see the security warning
-in [REPORTS.md](REPORTS.md) before exposing the directory tree on a web server).
-Here is an example page:
+statements, worksheets, etc., in a unified interface. This `index.html` is for
+viewing on your own computer, either by opening the file directly or by using a
+local web server started in the data directory, which limits browsing to that
+directory tree (and the targets of any symbolic links in it). See the security
+warning in [REPORTS.md](REPORTS.md) for the risks of each. Here is an example
+page:
 
 ![sample RockBooks data home page](assets/doc-images/sample-index-html.png "Sample RockBooks Data Home Page")
 

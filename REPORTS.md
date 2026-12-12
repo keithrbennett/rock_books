@@ -19,13 +19,42 @@ This should bring up a page looking something like this:
 
 ## ! Important Security Warning !
 
-The generated HTML files are intended for local and individual use only. For
-your convenience, they contain links that enable you to navigate your data
-directories, but also your entire file system. _Making your files accessible via
-a web server or screen sharing would enable the remote user to view all the
-files on your system and is not recommended!_ You can give others access to your
-files safely by instead sending them only the data files, most conveniently in
-the form of a zip file.
+The generated HTML files are intended for local and individual use only.
+
+When you open them as local files (with a `file://` address), your browser can
+go up from the data directory to the rest of your file system. This is how
+browsers treat local files, and RockBooks cannot prevent it. Therefore, _when
+sharing your screen, do not browse above the data directory, and do not give
+others control._
+
+To give others access to your files safely, send them only the data files, most
+conveniently in the form of a zip file.
+
+### Confining the Browser to the Data Directory
+
+If you would rather not be able to browse above the data directory, you can view
+the reports using a web server running on your own computer. For example, if you
+have Python 3, run this in a terminal, in the data directory (the one containing
+`rockbooks-reports`):
+
+```
+python3 -m http.server --bind 127.0.0.1
+```
+
+(On Windows, you may need `py -m http.server --bind 127.0.0.1` instead.) Then
+open <http://127.0.0.1:8000/rockbooks-reports/html/index.html>. If port 8000 is
+already in use, add another port number, such as `8001`, to the end of the
+command, and use it in the address.
+
+The server provides only the files in the data directory tree, but that means
+_all_ of them, including hidden ones such as a `.git` directory, and anything
+outside the tree that a symbolic link in it points to. The `--bind 127.0.0.1`
+option prevents other computers from connecting; do not omit it, and _do not put
+your data directory on a web server that others can access._
+
+While the server is running, other users and programs on your own computer can
+read those files through it, without a password. Press Ctrl-C in the terminal to
+stop it as soon as you are finished.
 
 ## Vertical Line Spacing
 
