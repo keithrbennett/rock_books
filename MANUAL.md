@@ -163,7 +163,13 @@ Every journal must include `@doc_type`, `@title`, and a unique `@short_name`
 (starting with an ASCII letter, digit, or underscore, containing only ASCII
 letters, digits, underscores, hyphens, and periods, and not matching a built-in
 report name). Lines matching `@<name>:` (starting with a letter or underscore)
-are parsed as directives; unknown directives raise an error.
+are parsed as directives; unknown directives raise an error. In journals, so do
+lines that start with the name of a journal directive but lack either the colon
+or the `@` (e.g. `@date_prefix 2021-` or `account_code: ck_abc`). The exception
+is `title:` without the `@`, which is accepted as description text. A
+`date_prefix` line is an error even if it lacks both (e.g. `date_prefix 2021-`),
+as are common misspellings of it, since the entries after it would otherwise get
+the wrong dates.
 
 #### Input Records
 
@@ -174,7 +180,7 @@ Input records are records of a type appropriate to the document:
 
 Input records are, in general, entered into the text files after all properties.
 One exception is that the `@date_prefix` is often specified in multiple places
-in the journal, usually with a new month (e.g. `@date_prefix: 2021-11`).
+in the journal, usually with a new month (e.g. `@date_prefix: 2021-11-`).
 
 
 
@@ -188,9 +194,10 @@ spaces, e.g.:
 In journals, all entries will begin with dates, and all dates begin with
 numerals, so the presence of a numeral in the first column will be interpreted
 as the beginning of a new transaction (entry). Any lines following it not
-beginning with a `#`, a number, or a directive (`@<name>:`) will be assumed to
-be the textual description of the transaction, and will be saved along with its
-other data and included in reports.
+beginning with a `#`, a number, or a directive (`@<name>:`, or a malformed one;
+see [Document Properties](#document-properties)) will be assumed to be the
+textual description of the transaction, and will be saved along with its other
+data and included in reports.
 
 In order to make the entry of dates more convenient, many documents will support
 a `@date_prefix` property that will be prepended to dates. For example, if this

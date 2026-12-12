@@ -58,9 +58,44 @@
   `ReportContext`, along with `all_entries`.
 * Suggest similar account codes when a journal uses a code that is not in the
   chart of accounts, e.g. `Did you mean 'supplies'?` for `supplis`.
+* Report all the errors in the input files in one run, instead of stopping at
+  the first one. An error affecting many lines is reported once where possible.
+  For example, the value of a misspelled `@date_prefix` directive is still used
+  to check dates if it is a valid prefix (if not, the dates that depend on it
+  are not checked), and if one of the chart of accounts' dates is invalid,
+  entries are checked against the other (the invalid one is shown as
+  `(unknown)`).
+* Add a `check` command, which validates the input files without writing
+  reports.
+* In the shell, if reloading the data fails, the previously loaded data is
+  discarded rather than used by later commands.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
+  * When more than one error is found in the input files, a
+    `RockBooks::MultipleErrors` is raised, with the individual errors in its
+    `errors`. A single error is still raised as its own class.
+  * Removed `AcctAmount.create_with_chart_validation`; `JournalEntryBuilder`
+    now validates the account codes in the entry line itself. The journal's
+    main account is validated only by `Journal`, when it parses
+    `@account_code`.
+  * In `JournalEntryBuilder`, removed
+    `validate_acct_amount_token_array_size`, and changed the parameters of
+    `convert_amounts_to_decimals` and `build_acct_amount_array`.
+  * An `@date_prefix` that cannot begin a valid `YYYY-MM-DD` date is now an
+    error itself, even if no entries use it.
+  * A journal line that starts with the name of a journal directive, in any
+    letter case, but lacks either its colon or its `@`, or has a space before
+    the colon (e.g. `@date_prefix 2018-`, `@title : X`, or `account_code: ck`),
+    is now an error. (`title:` without the `@` is still accepted as description
+    text.) So is a `date_prefix` line lacking both, or with a common misspelling
+    such as `date-prefix` or `prefix` (without an `@`, `prefix` is an error only
+    if followed by a year and hyphen, e.g. `prefix: 2018-`). Previously, after
+    an entry, such a line was silently added to the entry's description and
+    otherwise ignored, so that, for example, later dates could get the wrong
+    year.
+  * A chart of accounts whose `@start_date` is later than its `@end_date` is
+    now an error.
   * `CommandLineInterface::HELP_TEXT` is now `RockBooks::HELP_TEXT`. Command
     line behavior is unchanged, except that an invalid `receipts` option is
     now rejected before the book set is loaded.

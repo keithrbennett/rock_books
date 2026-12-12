@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'fileutils'
 require 'tmpdir'
 require 'ostruct'
 require_relative '../../../../lib/rock_books/cmd_line/main'
@@ -94,6 +95,43 @@ RSpec.describe RockBooks::CommandLineInterface do
         expect(rep.values.size).to eq(rep.keys.size)
         expect(rep.at(0)).not_to be_nil
       end
+    end
+
+    it 'checks the input files without writing reports, rereading them each time' do
+      Dir.mktmpdir do |dir|
+        input_dir = File.join(dir, 'inputs')
+        output_dir = File.join(dir, 'reports')
+        FileUtils.cp_r(sample_input_dir, input_dir)
+        cli = described_class.new(build_options(output_dir: output_dir, input_dir: input_dir))
+        check = cli.find_command_action('check')
+
+        expect { check.() }.to output("No errors found in 3 journal(s) with 12 transaction(s).\n").to_stdout
+        File.write(File.join(input_dir, 'bad.txt'), "@doc_type: journal\n@title: Bad\n")
+        expect { check.() }.to raise_error(RockBooks::Error, /bad\.txt.*missing a required @short_name/)
+        expect(File.exist?(output_dir)).to be false
+
+        # The outdated book set is not used after a failed check.
+        expect { cli.cmd_j }.to raise_error(RockBooks::Error, /bad\.txt/)
+
+        expect(cli.find_command_action('che')).to equal(check)
+
+        File.delete(File.join(input_dir, 'bad.txt'))
+        # These abbreviations still mean chart_of_accounts.
+        %w[c ch].each do |abbreviation|
+          expect { cli.find_command_action(abbreviation).() }.to output(/HSBC Checking/).to_stdout
+        end
+      end
+    end
+
+    it 'requires the receipts directory for other commands but not for check' do
+      original_argv = ARGV.dup
+      options = build_options(output_dir: '/no/such/reports', receipt_dir: '/no/such/receipts')
+      ARGV.replace(['check'])
+      expect { described_class.new(options).call }.to output(/No errors found/).to_stdout
+      ARGV.replace(['jo'])
+      expect { described_class.new(options) }.to raise_error(RockBooks::Error, /Receipts directory/)
+    ensure
+      ARGV.replace(original_argv)
     end
 
     it 'raises on cmd_rep in non-interactive mode and cmd_rec when receipts disabled' do

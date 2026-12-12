@@ -5,6 +5,7 @@ require 'stringio'
 require_relative '../types/account'
 require_relative '../types/account_type'
 require_relative '../errors/error'
+require_relative '../errors/error_collector'
 require_relative '../errors/date_range_error'
 
 module RockBooks
@@ -21,21 +22,30 @@ module RockBooks
       new(string.split("\n"))
     end
 
-    def initialize(input_lines, filespec: nil)
+    # All lines are parsed even if some are in error. If an error_collector is passed, the errors are added to it,
+    # and the chart, if there were any, is incomplete and fit only for validating journals;
+    # otherwise an error reporting all of them is raised.
+    def initialize(input_lines, filespec: nil, error_collector: nil)
+      collector = error_collector || ErrorCollector.new
       @filespec = filespec
       @accounts = []
       @account_line_nums = {}
-      parse_lines(input_lines)
+      # What the lines in error would have defined, so that it is not also reported as missing:
+      @rejected_codes = []
+      @rejected_fields = []
+      parse_lines(input_lines, collector)
       # Each account (and its code and name strings) is frozen as it is parsed,
       # and the lookup hash is built from the finished, frozen list, so the list
       # and the hash cannot disagree.
       @accounts.freeze
       @accounts_by_code = @accounts.to_h { |account| [account.code, account] }.freeze
-      check_for_missing_fields
+      collector.collect { check_for_missing_fields }
+      collector.collect { check_period }
+      collector.raise_if_any unless error_collector
     end
 
     private def check_for_missing_fields
-      missing_fields = REQUIRED_FIELDS.select do |field|
+      missing_fields = (REQUIRED_FIELDS - @rejected_fields).select do |field|
         value = instance_variable_get("@#{field}")
         value.nil? || (value.respond_to?(:empty?) && value.empty?)
       end
@@ -46,11 +56,21 @@ module RockBooks
       end
     end
 
-    private def parse_lines(input_lines)
+    private def check_period
+      return unless period_inverted?
+
+      file_fragment = @filespec ? " in '#{@filespec}'" : ''
+      raise Error, "Chart of accounts#{file_fragment} has a start date (#{start_date}) " \
+        "later than its end date (#{end_date})."
+    end
+
+    private def period_inverted?
+      !start_date.nil? && !end_date.nil? && start_date > end_date
+    end
+
+    private def parse_lines(input_lines, collector)
       input_lines.each_with_index do |line, line_num|
-        parse_line(line, line_num + 1)
-      rescue RockBooks::Error
-        raise
+        collector.collect { parse_line(line, line_num + 1) }
       rescue
         file_message_fragment = (@filespec ? " in file '#{@filespec}'" : '')
         $stderr.puts "Error parsing chart of accounts#{file_message_fragment}. " \
@@ -59,9 +79,10 @@ module RockBooks
       end
     end
 
-    private def parse_date(date_string, line_num = nil)
+    private def parse_date(field, date_string, line_num = nil)
       Date.iso8601(date_string)
     rescue Date::Error
+      @rejected_fields << field
       file_fragment = @filespec ? " in '#{@filespec}'" : ''
       location = line_num ? " (line #{line_num})" : ''
       raise Error, "Invalid date '#{date_string}' in chart of accounts#{file_fragment}#{location}. " \
@@ -80,9 +101,9 @@ module RockBooks
       when /^@title:/
         @title = stripped.split(/^@title:/, 2).last.strip
       when /^@start_date:/
-        @start_date = parse_date(stripped.split(/^@start_date:/, 2).last.strip, line_num)
+        @start_date = parse_date(:start_date, stripped.split(/^@start_date:/, 2).last.strip, line_num)
       when /^@end_date:/
-        @end_date = parse_date(stripped.split(/^@end_date:/, 2).last.strip, line_num)
+        @end_date = parse_date(:end_date, stripped.split(/^@end_date:/, 2).last.strip, line_num)
       when /\A@[A-Za-z_][\w.-]*:/
         raise Error, "Unrecognized directive '#{stripped}'#{file_fragment}#{location}"
       when /^$/
@@ -93,6 +114,7 @@ module RockBooks
         # this is an account line in the form: 101 A First National City Bank
         matcher = stripped.match(/^(\S+)\s+(\S+)\s+(.+)$/)
         unless matcher
+          reject_account(stripped.split.first)
           raise Error, "Malformed account line in chart of accounts#{file_fragment}#{location}: #{line}"
         end
 
@@ -111,9 +133,15 @@ module RockBooks
           accounts << Account.new(code.freeze, account_type.symbol, name.freeze).freeze
           @account_line_nums[code] = line_num
         rescue Error => e
+          reject_account(code)
           raise Error, "#{e.message}#{file_fragment}#{location}"
         end
       end
+    end
+
+    private def reject_account(code)
+      @rejected_codes << code
+      @rejected_fields << :accounts
     end
 
     def accounts_of_type(type)
@@ -128,8 +156,27 @@ module RockBooks
       @accounts_by_code.key?(candidate_code)
     end
 
+    # Whether to accept the code in a journal. A code whose line in the chart is in error is accepted, so that
+    # the error is not reported again for every use of the account. For the same reason, all codes are accepted
+    # if the chart has no valid account lines, which is itself an error.
+    def declared?(candidate_code)
+      accounts.empty? || listed?(candidate_code)
+    end
+
+    # Whether the chart has a line for the code, even one in error, with no exception for a chart without accounts.
+    def listed?(candidate_code)
+      include?(candidate_code) || @rejected_codes.include?(candidate_code)
+    end
+
+    # Whether any of the codes, including those of lines in error, is a whole number.
+    def numeric_codes?
+      (@accounts_by_code.keys + @rejected_codes).any?(/\A\d+\z/)
+    end
+
+    # A start or end date that is missing or in error (nil) does not limit the period, nor do dates in the wrong
+    # order; those errors are reported for the chart, and not again for every entry.
     def included_in_period?(date)
-      (start_date..end_date).include?(date)
+      period_inverted? || (start_date..end_date).cover?(date)
     end
 
     def report_string

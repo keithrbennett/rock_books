@@ -40,6 +40,14 @@ module RockBooks
       expect { described_class.new(lines, 'chart.txt') }.to raise_error(ArgumentError)
     end
 
+    it 'reports all errors, without reporting what the lines in error define as missing' do
+      data = sample_text.sub(start_date, '2019-02-30').sub(" #{sample_type} ", ' Z ') + "@bogus: x\n"
+      expect { described_class.from_string(data) }.to raise_error(MultipleErrors) { |error|
+        expect(error.errors.map(&:message))
+          .to match([/Invalid date '2019-02-30'/, /Account type of Z/, /Unrecognized directive/])
+      }
+    end
+
     it 'can read its title' do
       expect(sample_chart.title).to eq(sample_title)
     end

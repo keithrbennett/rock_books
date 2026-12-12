@@ -26,6 +26,15 @@ RSpec.describe RockBooks::RunOptionsValidator do
       }
   end
 
+  it 'does not mention receipts if the command does not use them' do
+    options = OpenStruct.new(input_dir: '/no/input', receipt_dir: '/no/receipts', do_receipts: true)
+    expect { described_class.validate(options, uses_receipts: false) }
+      .to raise_error(RockBooks::Error) { |error|
+        expect(error.message).to include('/no/input', '--input_dir')
+        expect(error.message).not_to match(/receipt/i)
+      }
+  end
+
   it 'ignores a missing receipts directory only when receipts are disabled' do
     expect { validate(receipt_dir: '/no/receipts') }
       .to raise_error(RockBooks::Error, /\AReceipts directory/)

@@ -23,6 +23,7 @@ rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
 w[rite_reports]           - write all reports to the output directory (see -o option)
 c[hart_of_accounts]       - chart of accounts
+che[ck]                   - check the input files, reporting all errors, without writing reports
 h[elp]                    - prints this help
 jo[urnals]                - list of the journals' short names
 proj[ect_page]            - prints the RockBooks Github project page URL

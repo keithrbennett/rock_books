@@ -6,5 +6,7 @@
 
 module RockBooks
   class Error < RuntimeError
+    # The individual errors this one represents; MultipleErrors overrides this.
+    def errors = [self]
   end
 end

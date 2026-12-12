@@ -15,7 +15,9 @@ module RockBooks
     end
 
     def to_s
-      s = "#{date} is not within this data set's period of #{start_date} to #{end_date}"
+      # A bound is nil if it is missing from, or invalid in, the chart of accounts.
+      period = [start_date, end_date].map { |bound| bound || '(unknown)' }.join(' to ')
+      s = "#{date} is not within this data set's period of #{period}"
       s << " (#{extra_string})" if extra_string
       s << '.'
       s

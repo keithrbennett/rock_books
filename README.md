@@ -121,6 +121,7 @@ rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
 w[rite_reports]           - write all reports to the output directory (see -o option)
 c[hart_of_accounts]       - chart of accounts
+che[ck]                   - check the input files, reporting all errors, without writing reports
 h[elp]                    - prints this help
 jo[urnals]                - list of the journals' short names
 proj[ect_page]            - prints the RockBooks Github project page URL
@@ -132,6 +133,24 @@ When in interactive shell mode:
 * use quotes for string parameters such as method names.
 * for pry commands, use prefix `%`.
 ```
+
+#### Checking the Input Files
+
+The `check` command validates the chart of accounts and journals without writing
+any reports, so it is a quick way to verify your edits:
+
+```
+rock_books check
+```
+
+It reports all the errors it finds, not just the first, with their file names
+and, where applicable, line numbers. If there are any, the messages are written
+to standard error and the exit code is nonzero. All commands that read the input
+files report errors in this way.
+
+`check` ignores receipts; use `rock_books receipts x` to find missing receipts.
+Run from the command line, it does not need a receipts directory. Starting the
+shell does, though, unless `--no-receipts` is specified.
 
 #### Rendering Markdown Notes (`mkdown2pdf`)
 

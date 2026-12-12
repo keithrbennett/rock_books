@@ -149,6 +149,181 @@ module RockBooks
       end.to raise_error(AccountNotFoundError)
     end
 
+    describe 'reporting of multiple errors' do
+      let(:errors_for) do
+        ->(data) do
+          fn_journal_from_string.(data)
+          []
+        rescue RockBooks::Error => e
+          e.errors
+        end
+      end
+
+      it 'reports the errors of all lines, in order' do
+        errors = errors_for.(<<~JOURNAL)
+          @account_code: ck.hsbc
+          @debit_or_credit: neither
+          2018-02-30 1.00 supplies
+          2018-05-01 1.00 nosuch
+          @bogus: x
+          2018-05-02 1.00 supplies
+        JOURNAL
+        expect(errors.map(&:message)).to match([
+          /Invalid @debit_or_credit/, /2018-02-30.*line 3/, /'nosuch'.*line #4/,
+          /Unrecognized directive.*line 5/
+        ])
+      end
+
+      it 'does not report the consequences of an error as more errors' do
+        # an unknown main account, used by every entry, and the description of an entry in error
+        errors = errors_for.("@account_code: nosuch\n2018-05-01 1.00 supplies\n" \
+          "2018-02-30 1.00 supplies\nText\n")
+        expect(errors.map(&:message)).to match([/'nosuch'.*line #1/, /2018-02-30/])
+
+        # a missing main account
+        errors = errors_for.("2018-05-01 1.00 supplies\n2018-05-02 1.00 supplies\n2018-02-30 1.00 supplies\n")
+        expect(errors.map(&:message)).to match([/@account_code/, /2018-02-30/])
+      end
+    end
+
+    it 'reports a missing @account_code after a switch from general to regular journal' do
+      data = "@doc_type: general_journal\n2018-05-01 ck.hsbc 1.00 supplies -1.00\n" \
+        "@doc_type: journal\n2018-05-02 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }.to raise_error(MissingAccountCodeError, /line 4/)
+    end
+
+    it 'reports an invalid @date_prefix once, not for each entry' do
+      %w[2O18- 2018 2018-05 2018-13- 2018-5-].each do |prefix|
+        data = "@account_code: ck.hsbc\n@date_prefix: #{prefix}\n05-01 1.00 supplies\n05-02 1.00 supplies\n"
+        expect { fn_journal_from_string.(data) }
+          .to raise_error(RockBooks::Error, /\AInvalid @date_prefix value '#{prefix}' \(line 2\)/), prefix
+      end
+
+      # Dates are checked again once there is a valid prefix.
+      data = "@account_code: ck.hsbc\n@date_prefix: x\n05-01 1.00 supplies\n" \
+        "@date_prefix: 2018-\n02-30 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }
+        .to raise_error(MultipleErrors, /2 errors.*@date_prefix value 'x'.*2018-02-30/m)
+    end
+
+    it 'checks dates using the value of a misspelled @date_prefix' do
+      data = "@account_code: ck.hsbc\n@date_prefx: 2018-\n05-01 1.00 supplies\n02-30 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }
+        .to raise_error(MultipleErrors, /2 errors.*Unrecognized directive.*2018-02-30/m)
+    end
+
+    it 'does not report dates that depend on a misspelled @date_prefix with an invalid value' do
+      data = "@account_code: ck.hsbc\n@date_prefx: 2018-05\n01 1.00 supplies\n02 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }.to raise_error(RockBooks::Error, /\AUnrecognized directive/)
+    end
+
+    it 'does not use the value of an unrelated unrecognized directive as the date prefix' do
+      ['bogus: 2017-', 'receipt_prefix: 2017-', 'date_paid: 2017-', 'date_printed: 2017-',
+        'date_prepaid: 2017-', 'date_prefixes: 2017-', 'file_prefix: v2'].each do |directive|
+        data = "@account_code: ck.hsbc\n@date_prefix: 2018-\n@#{directive}\n" \
+          "05-01 1.00 supplies\n02-30 1.00 supplies\n"
+        expect { fn_journal_from_string.(data) }
+          .to raise_error(MultipleErrors, /\A2 errors.*Unrecognized directive.*2018-02-30/m), directive
+      end
+    end
+
+    it 'reports an omitted total when the account code is a word' do
+      expect { fn_journal_from_string.("@account_code: ck.hsbc\n2018-05-01 supplies 1.00\n") }
+        .to raise_error(RockBooks::Error, /\ATotal amount is missing before account 'supplies'.*line 2/)
+    end
+
+    it 'reports a missing @date_prefix once, still checking complete dates' do
+      data = "@account_code: ck.hsbc\n05-01 1.00 supplies\n05-02 1.00 supplies\n2018-02-30 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }
+        .to raise_error(MultipleErrors, /\A2 errors.*'05-01' is incomplete.*line 2.*2018-02-30/m)
+    end
+
+    it 'rejects malformed directives both before and after entries, still using a date prefix value' do
+      [
+        '@date_prefix 2018-', '@date_prefix : 2018-', 'date_prefix: 2018-', '@date_prefx 2018-',
+        '@prefix 2018-', '@Date_Prefix 2018-', 'DATE_PREFIX: 2018-', 'date_prefx: 2018-',
+        'date-prefix: 2018-', '@date_prefix2018-', 'date_prefix 2018-', 'date_prefx 2018-',
+        'date-prefix 2018-', 'dateprefix 2018-', '@date_perfix 2018-', 'prefix 2018-', 'Prefix: 2018-'
+      ].each do |line|
+        before = "@account_code: ck.hsbc\n#{line}\n05-01 1.00 supplies\n02-30 1.00 supplies\n"
+        after = "@account_code: ck.hsbc\n2018-05-01 1.00 supplies\n#{line}\n02-30 1.00 supplies\n"
+        [before, after].each do |data|
+          expect { fn_journal_from_string.(data) }
+            .to raise_error(MultipleErrors, /\A2 errors.*Malformed directive '#{line}'.*2018-02-30/m), line
+        end
+      end
+    end
+
+    it 'rejects malformed directives in any letter case' do
+      ['@Account_Code ck.hsbc', 'SHORT_NAME: ck', '@Title X'].each do |line|
+        data = "@account_code: ck.hsbc\n2018-05-01 1.00 supplies\n#{line}\n"
+        expect { fn_journal_from_string.(data) }
+          .to raise_error(Error, /\AMalformed directive '#{line}'/), line
+      end
+    end
+
+    it 'reports both the placement and the value of an invalid @short_name' do
+      data = "@account_code: ck.hsbc\n2018-05-01 1.00 supplies\n@short_name: a/b\n"
+      expect { fn_journal_from_string.(data) }
+        .to raise_error(MultipleErrors, %r{\A2 errors.*must appear before.*short_name 'a/b'}m)
+    end
+
+    it 'accepts description text that only resembles a directive' do
+      text = "title: Some Book\nPrefix: Dr.\n@prefixes\nDate prepared: 2018-05-01\n" \
+        "date_prepared: today\ndate_printed 2018\n@date_prawn soup\n@date_prefixes are fun\n" \
+        "@titles and more\n@TODO account_code: x\n"
+      journal = fn_journal_from_string.("@account_code: ck.hsbc\n2018-05-01 1.00 supplies\n#{text}")
+      expect(journal.entries.first.description).to eq(text)
+    end
+
+    it 'reports other text starting with @ before the first entry only once' do
+      expect { fn_journal_from_string.("@mention someone\n@another thing\n") }
+        .to raise_error(Error, /\AEntry for this description cannot be found \(line 1\)/)
+    end
+
+    it 'reports an omitted total and the misspelled account following it' do
+      ['supplis 1.00', 'supplis 5'].each do |tokens|
+        expect { fn_journal_from_string.("@account_code: ck.hsbc\n2018-05-01 #{tokens}\n") }
+          .to raise_error(MultipleErrors, /\A2 errors.*mean 'supplies'.*Total amount is missing/m), tokens
+      end
+    end
+
+    it 'checks complete dates even if the date prefix is rejected' do
+      data = "@account_code: ck.hsbc\n@date_prefix: x\n05-01 1.00 supplies\n2018-02-30 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }
+        .to raise_error(MultipleErrors, /\A2 errors.*Invalid @date_prefix.*2018-02-30/m)
+
+      malformed_date = "@account_code: ck.hsbc\n@date_prefix: x\n2018-5-01 1.00 supplies\n"
+      expect { fn_journal_from_string.(malformed_date) }
+        .to raise_error(MultipleErrors, /\A2 errors.*Invalid @date_prefix.*2018-5-01/m)
+    end
+
+    it 'reports a misspelled @date_prefix with no value only once' do
+      expect { fn_journal_from_string.("@account_code: ck.hsbc\n@date_prefx:\n05-01 1.00 supplies\n") }
+        .to raise_error(Error, /\AUnrecognized directive/)
+    end
+
+    it 'creates no entry when its date is unknown because of a rejected @date_prefix' do
+      collector = ErrorCollector.new
+      lines = ['@account_code: ck.hsbc', '@date_prefix: x', '05-01 1.00 supplies']
+      journal = described_class.new(chart_of_accounts, lines, error_collector: collector)
+      expect(journal.entries).to be_empty
+      expect(collector.errors.size).to eq(1)
+    end
+
+    it 'reports text before the first entry only once' do
+      data = "@account_code: ck.hsbc\nO5-01 1.00 supplies\nText\nReceipt: x.pdf\n2018-05-02 1.00 supplies\n"
+      expect { fn_journal_from_string.(data) }
+        .to raise_error(RockBooks::Error, /\AEntry for this description cannot be found \(line 2\)/)
+    end
+
+    it 'omits the missing main account from the tokens shown in other errors' do
+      ['9.00 supplies 1.00 ship.exp', 'xx supplies'].each do |tokens|
+        expect { fn_journal_from_string.("2018-05-01 #{tokens}\n") }
+          .to raise_error(MultipleErrors) { |error| expect(error.message).not_to include('nil') }
+      end
+    end
+
     it 'suggests similar account codes when an account code does not exist' do
       message_for = ->(data) do
         suppress_output { fn_journal_from_string.(data) }

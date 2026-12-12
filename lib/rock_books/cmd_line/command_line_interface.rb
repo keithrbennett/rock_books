@@ -53,7 +53,9 @@ module RockBooks
       # The command to show the project page does not use the directories.
       return if find_command_action(ARGV[0]) == find_command_action('proj')
 
-      RunOptionsValidator.validate(options)
+      # The check command does not use the receipts directory.
+      checking = !interactive_mode && find_command_action(ARGV[0]) == find_command_action('check')
+      RunOptionsValidator.validate(options, uses_receipts: !checking)
     end
 
     def print_help
@@ -161,6 +163,14 @@ module RockBooks
       puts chart_of_accounts.report_string
     end
 
+    # Validates the input files without writing reports. Always reads the files, even
+    # if the book set is already loaded, so that it can be repeated in the shell after edits.
+    def cmd_check
+      load_data
+      puts "No errors found in #{book_set.journals.size} journal(s) " \
+        "with #{book_set.journals.sum { |journal| journal.entries.size }} transaction(s)."
+    end
+
     def cmd_h
       print_help
     end
@@ -175,6 +185,7 @@ module RockBooks
     end
 
     def load_data
+      @book_set = nil # so that if loading fails, later shell commands do not use the outdated data
       @book_set = BookSetLoader.load(run_options)
     end
     alias reload_data load_data
@@ -234,6 +245,7 @@ module RockBooks
         Command.new('w',   'write_reports',     ->(*_options) { cmd_w             }),
         Command.new('c',   'chart_of_accounts', ->(*_options) { cmd_c             }),
         Command.new('jo',  'journals',          ->(*_options) { cmd_j             }),
+        Command.new('che', 'check',             ->(*_options) { cmd_check         }),
         Command.new('h',   'help',              ->(*_options) { cmd_h             }),
         Command.new('proj', 'project_page',      ->(*_options) { cmd_proj          }),
         Command.new('q',   'quit',              ->(*_options) { cmd_x             }),

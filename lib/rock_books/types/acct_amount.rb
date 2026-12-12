@@ -2,7 +2,6 @@
 
 require 'json'
 require_relative '../constants'
-require_relative '../errors/account_not_found_error'
 
 module RockBooks
   # This class represents an account code and an amount.
@@ -38,15 +37,6 @@ module RockBooks
       when Symbol, String then key.to_sym == :amount
       else key.respond_to?(:to_int) && members[key.to_int] == :amount
       end
-    end
-
-    # Same as constructor except it raises an error if the account code is not in the chart of accounts.
-    def self.create_with_chart_validation(date, code, amount, journal_entry_context)
-      unless journal_entry_context.chart_of_accounts.include?(code)
-        raise AccountNotFoundError.new(code, journal_entry_context)
-      end
-
-      new(date, code, amount)
     end
 
     def self.total_amount(acct_amounts)
