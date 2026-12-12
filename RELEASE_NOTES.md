@@ -49,9 +49,15 @@
 * Read each input file once when loading a book set, instead of once to find
   its `@doc_type` and again to parse it, so a file edited during loading can
   no longer be typed from one version and parsed from another.
+* Look up chart of accounts entries by code with a hash instead of scanning the
+  account list on every call.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
 * **Breaking / Migration notes:**
+  * `ChartOfAccounts#accounts` and its `Account` entries (including their code
+    and name strings) are now frozen after parsing, and `ChartOfAccounts`'s
+    parsing methods (`parse_line`, `parse_lines`, `parse_date`,
+    `check_for_missing_fields`) are now private.
   * Stricter input validation: unknown identifier-shaped `@<name>:` directives
     (`/\A@[A-Za-z_][\w.-]*:/`, e.g., old `@account:` — use `@account_code:`),
     invalid `@debit_or_credit` values, malformed chart lines, duplicate chart

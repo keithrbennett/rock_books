@@ -26,10 +26,15 @@ module RockBooks
       @accounts = []
       @account_line_nums = {}
       parse_lines(input_lines)
+      # Each account (and its code and name strings) is frozen as it is parsed,
+      # and the lookup hash is built from the finished, frozen list, so the list
+      # and the hash cannot disagree.
+      @accounts.freeze
+      @accounts_by_code = @accounts.to_h { |account| [account.code, account] }.freeze
       check_for_missing_fields
     end
 
-    def check_for_missing_fields
+    private def check_for_missing_fields
       missing_fields = REQUIRED_FIELDS.select do |field|
         value = instance_variable_get("@#{field}")
         value.nil? || (value.respond_to?(:empty?) && value.empty?)
@@ -41,7 +46,7 @@ module RockBooks
       end
     end
 
-    def parse_lines(input_lines)
+    private def parse_lines(input_lines)
       input_lines.each_with_index do |line, line_num|
         parse_line(line, line_num + 1)
       rescue RockBooks::Error
@@ -54,7 +59,7 @@ module RockBooks
       end
     end
 
-    def parse_date(date_string, line_num = nil)
+    private def parse_date(date_string, line_num = nil)
       Date.iso8601(date_string)
     rescue Date::Error
       file_fragment = @filespec ? " in '#{@filespec}'" : ''
@@ -63,7 +68,7 @@ module RockBooks
         'Expected YYYY-MM-DD.'
     end
 
-    def parse_line(line, line_num = nil)
+    private def parse_line(line, line_num = nil)
       stripped = line.strip
       file_fragment = @filespec ? " in '#{@filespec}'" : ''
       location = line_num ? " (line #{line_num})" : ''
@@ -94,7 +99,7 @@ module RockBooks
         code = matcher[1]
         account_type_token = matcher[2]
         name = matcher[3]
-        if include?(code)
+        if @account_line_nums.key?(code)
           first_line_num = @account_line_nums[code]
           first_location = first_line_num ? "; first defined on line #{first_line_num}" : ''
           raise Error, "Duplicate account code '#{code}' in chart of accounts" \
@@ -103,7 +108,7 @@ module RockBooks
 
         begin
           account_type = AccountType.letter_to_type(account_type_token)
-          accounts << Account.new(code, account_type.symbol, name)
+          accounts << Account.new(code.freeze, account_type.symbol, name.freeze).freeze
           @account_line_nums[code] = line_num
         rescue Error => e
           raise Error, "#{e.message}#{file_fragment}#{location}"
@@ -120,7 +125,7 @@ module RockBooks
     end
 
     def include?(candidate_code)
-      accounts.any? { |account| account.code == candidate_code }
+      @accounts_by_code.key?(candidate_code)
     end
 
     def included_in_period?(date)
@@ -142,7 +147,7 @@ module RockBooks
     end
 
     def account_for_code(code)
-      accounts.detect { |a| a.code == code }
+      @accounts_by_code[code]
     end
 
     def type_for_code(code)

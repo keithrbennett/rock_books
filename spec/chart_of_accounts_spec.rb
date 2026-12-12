@@ -83,6 +83,29 @@ module RockBooks
       expect(sample_chart.include?('aaa')).to be(false)
     end
 
+    it 'looks up the account for a code, returning nil for an unknown code' do
+      account = sample_chart.account_for_code(sample_code)
+      expect(account.code).to eq(sample_code)
+      expect(account.name).to eq(sample_name)
+      expect(sample_chart.account_for_code('aaa')).to be_nil
+    end
+
+    it 'freezes its accounts so they cannot disagree with the code lookup' do
+      account = sample_chart.accounts.first
+      expect(sample_chart.accounts).to be_frozen
+      expect { account.code = 'zz' }.to raise_error(FrozenError)
+      expect { account.code << 'X' }.to raise_error(FrozenError)
+      expect { account.name << 'X' }.to raise_error(FrozenError)
+      expect(sample_chart.account_for_code(sample_code)).to equal(account)
+    end
+
+    it 'keeps its parsing methods private' do
+      %i[parse_line parse_lines parse_date check_for_missing_fields].each do |method_name|
+        expect(sample_chart.private_methods).to include(method_name)
+      end
+      expect { sample_chart.parse_line('zz A Other') }.to raise_error(NoMethodError, /private method/)
+    end
+
     it 'validates required fields, account code format, and debit/credit polarity for all account types' do
       expect { described_class.from_string("@title: Missing Fields\n") }
         .to raise_error(RockBooks::Error, /lacks required fields/)
