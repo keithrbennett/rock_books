@@ -17,8 +17,6 @@ module RockBooks
       # At least MAJOR.MINOR.PATCH, dot-separated. Gem::Version does the rest.
       VERSION_SHAPE = /\d+\.\d+\.\d+(?:\.[0-9A-Za-z]+)*/
       VERSION_LINE = /^([ \t]*VERSION[ \t]*=[ \t]*)(['"])([^'"\r\n]+)\2/
-      # The README shows the output of `rock_books --help`, which includes the version.
-      README_VERSION = /(?<=\[rock-books version )\S+(?= at )/
 
       NOT_UNRELEASED = /(?![ \t]+\(unreleased\))/i
       # What follows the version: end of line, or whitespace and anything.

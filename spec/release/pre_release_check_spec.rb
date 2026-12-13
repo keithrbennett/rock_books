@@ -13,6 +13,7 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
   let(:repo) { tmp_dir.join('repo') }
   let(:sample_report) { 'sample_data/minimal/rockbooks-reports/txt/balance_sheet.txt' }
   let(:sample_pdf) { 'sample_data/minimal/rockbooks-reports/pdf/balance_sheet.pdf' }
+  let(:readme) { "# Help\n\n```\n#{RockBooks::HELP_TEXT.strip.sub(RockBooks::VERSION, 'x.y.z')}\n```\n" }
   let(:head_sha) { git('rev-parse', 'HEAD') }
   # The responses to successive `gh run list` calls for each workflow; the last one repeats.
   let(:run_lists) do
@@ -38,7 +39,7 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
     write('.gitignore', "pkg/\n")
     write('lib/rock_books/version.rb', "VERSION = '0.14.0'\n")
     write('RELEASE_NOTES.md', "### v0.14.0 (2026-12-13)\n\n* A change\n\n### v0.13.0\n\n* Old\n")
-    write('README.md', "[rock-books version 0.14.0 at https://example.com]\n")
+    write('README.md', readme)
     write(sample_report, "by RockBooks version 0.14.0\n")
     write(sample_pdf, pdf_metadata('0.14.0'))
     commit_and_push
@@ -161,10 +162,17 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
       expect(out).to include('Gem built successfully')
     end
 
-    it 'must show the version in the README' do
-      write('README.md', "[rock-books version 0.13.0 at https://example.com]\n")
-      commit_and_push
-      expect(failed_check).to include('README.md does not show version 0.14.0')
+    {
+      'an outdated option'  => ['--shell', '--old-shell'],
+      'a missing last line' => [/^\* for pry commands.*\n/, ''],
+      'an extra last line'  => [/\n```\n\z/, "\n* old\n```\n"],
+      'a real version'      => ['x.y.z', RockBooks::VERSION],
+    }.each do |description, (old, new)|
+      it "must not have #{description} in the README's help text" do
+        write('README.md', readme.sub(old, new))
+        commit_and_push
+        expect(failed_check).to include('The help text in README.md is not current')
+      end
     end
 
     it 'must show the version in the sample reports' do

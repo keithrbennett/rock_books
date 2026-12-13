@@ -6,8 +6,8 @@ require_relative 'release_metadata'
 
 module RockBooks
   module Release
-    # Sets the version, in the code and in the README's help text, and finalizes the release
-    # notes' unreleased heading. All checks come before the first file is written.
+    # Sets the version in the code, and finalizes the release notes' unreleased heading. All
+    # checks come before the first file is written.
     class ReleaseBump
       include CommandExecution
 
@@ -23,20 +23,16 @@ module RockBooks
 
         version_source = read(ReleaseMetadata::VERSION_FILE)
         notes = read(ReleaseMetadata::NOTES_FILE)
-        readme = read('README.md')
         verify_version_progression!(version_source, notes)
         heading_range = verify_unreleased_heading!(notes)
-        abort_with("README.md has no '[rock-books version ... at' help text to update") unless
-          readme.match?(ReleaseMetadata::README_VERSION)
 
         notes[heading_range] = release_headings(notes[heading_range], notes)
         # The notes are last: until their heading is finalized, this can be run again if a write
         # fails (unless it leaves a file truncated; restore that from git first).
-        write('README.md', readme.gsub(ReleaseMetadata::README_VERSION, @version))
         write(ReleaseMetadata::VERSION_FILE, ReleaseMetadata.replace_version(version_source, @version))
         write(ReleaseMetadata::NOTES_FILE, notes)
 
-        puts "Updated #{ReleaseMetadata::VERSION_FILE}, RELEASE_NOTES.md, and README.md for v#{@version}."
+        puts "Updated #{ReleaseMetadata::VERSION_FILE} and RELEASE_NOTES.md for v#{@version}."
         warn_if_empty(notes)
         print_next_steps
       end

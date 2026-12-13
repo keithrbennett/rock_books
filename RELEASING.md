@@ -14,8 +14,7 @@ access to start new runs.
 
 - [ ] `RELEASE_NOTES.md` lists every user-visible change under the
   `### vX.Y.Z (Unreleased)` heading, with migration notes for breaking ones.
-- [ ] `README.md`, `MANUAL.md`, and `REPORTS.md` are current, including the
-  `rock_books --help` output in the README.
+- [ ] `README.md`, `MANUAL.md`, and `REPORTS.md` are current.
 - [ ] The version in the unreleased heading is the right one. RockBooks follows
   [Semantic Versioning](https://semver.org/); while the major version is 0, a
   release with breaking changes increases the minor version. To release a
@@ -33,10 +32,10 @@ bin/regenerate-sample-reports
 git --no-pager diff
 ```
 
-`release:bump` sets the version in `lib/rock_books/version.rb` and in the
-README's help text, and changes the release notes' `(Unreleased)` heading to
-`### vX.Y.Z (YYYY-MM-DD)`. It changes nothing if the version is malformed, older
-than the current one, already released, or not the unreleased heading's.
+`release:bump` sets the version in `lib/rock_books/version.rb`, and changes the
+release notes' `(Unreleased)` heading to `### vX.Y.Z (YYYY-MM-DD)`. It changes
+nothing if the version is malformed, older than the current one, already
+released, or not the unreleased heading's.
 
 For a prerelease, such as `0.14.0.pre.1`, it leaves `### v0.14.0 (Unreleased)`
 in place and adds the prerelease's heading below it. Before the final release,
@@ -66,7 +65,9 @@ It checks that:
   `origin/main`
 - the release notes have a finalized, nonempty section for the version (it warns
   if there are also unreleased notes)
-- the README and the sample reports show the version
+- the README's help text matches the output of `rock_books --help`, except for
+  the version, which is `x.y.z` in the README
+- the sample reports show the version
 - the tag does not exist yet
 - the newest runs of the `ci.yml` and `security.yml` workflows for this commit
   passed. It waits for a run in progress, and starts a new one if there is none

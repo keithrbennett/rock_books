@@ -4,7 +4,7 @@ require_relative '../spec_helper'
 require_relative '../../scripts/release/release_metadata'
 
 RSpec.describe RockBooks::Release::ReleaseMetadata do
-  it 'can read the real version, release notes, and README' do
+  it 'can read the real version and release notes' do
     root = described_class::ROOT
     version = described_class.version_from(root.join(described_class::VERSION_FILE).read)
     notes = root.join(described_class::NOTES_FILE).read(encoding: 'UTF-8')
@@ -12,8 +12,6 @@ RSpec.describe RockBooks::Release::ReleaseMetadata do
     expect(version).to eq(RockBooks::VERSION)
     expect(described_class.latest_released_version(notes)).to be >= Gem::Version.new('0.12.0')
     expect(described_class.unreleased_headings(notes).size).to be <= 1
-    expect(root.join('README.md').read(encoding: 'UTF-8').scan(described_class::README_VERSION))
-      .to eq([version])
   end
 
   describe '.valid_version?' do

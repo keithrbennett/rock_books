@@ -8,14 +8,12 @@ RSpec.describe RockBooks::Release::ReleaseBump do
   let(:root) { Pathname.new(Dir.mktmpdir) }
   let(:version_file) { root.join('lib/rock_books/version.rb') }
   let(:notes_file) { root.join('RELEASE_NOTES.md') }
-  let(:readme) { root.join('README.md') }
-  let(:files) { [version_file, notes_file, readme] }
+  let(:files) { [version_file, notes_file] }
 
   before do
     version_file.dirname.mkpath
     version_file.write("module RockBooks\n  VERSION = '0.13.0'\nend\n")
     notes_file.write("# Release Notes\n\n### v0.14.0 (Unreleased)\n\n* Café\n\n### v0.13.0\n\n* Old\n")
-    readme.write("Switches:   [rock-books version 0.13.0 at https://example.com]\n")
   end
 
   after { root.rmtree }
@@ -35,13 +33,12 @@ RSpec.describe RockBooks::Release::ReleaseBump do
     err
   end
 
-  it 'updates the version, the release notes heading, and the README' do
+  it 'updates the version and the release notes heading' do
     _result, out, err = bump('0.14.0')
 
     expect(version_file.read).to eq("module RockBooks\n  VERSION = '0.14.0'\nend\n")
     expect(notes_file.read(encoding: 'UTF-8'))
       .to eq("# Release Notes\n\n### v0.14.0 (2026-12-13)\n\n* Café\n\n### v0.13.0\n\n* Old\n")
-    expect(readme.read).to eq("Switches:   [rock-books version 0.14.0 at https://example.com]\n")
     expect(out).to include('bin/regenerate-sample-reports', "git commit -m 'Release version 0.14.0'")
     expect(err).to be_empty
   end
@@ -100,7 +97,7 @@ RSpec.describe RockBooks::Release::ReleaseBump do
     expect(rejected_bump('0.14.0.pre.1')).to include("Change the heading to '### v0.14.0 (Unreleased)'")
   end
 
-  %w[README.md lib/rock_books/version.rb RELEASE_NOTES.md].each do |path|
+  %w[lib/rock_books/version.rb RELEASE_NOTES.md].each do |path|
     it "can be run again after failing to write #{path}" do
       failing = described_class.new('0.14.0', root: root, date: Date.new(2026, 12, 13))
       allow(failing).to receive(:write).and_call_original
@@ -109,7 +106,7 @@ RSpec.describe RockBooks::Release::ReleaseBump do
 
       result, _out, _err = bump('0.14.0')
       expect(result).not_to be_a(SystemExit)
-      expect([version_file, readme].map(&:read)).to all(include('0.14.0'))
+      expect(version_file.read).to include('0.14.0')
       expect(notes_file.read).to include('### v0.14.0 (2026-12-13)')
     end
   end
@@ -125,10 +122,5 @@ RSpec.describe RockBooks::Release::ReleaseBump do
   it 'rejects an unreadable current VERSION' do
     version_file.write("VERSION = '0.13'\n")
     expect(rejected_bump('0.14.0')).to include('does not have exactly one valid VERSION')
-  end
-
-  it 'rejects a README without the version' do
-    readme.write("# RockBooks\n")
-    expect(rejected_bump('0.14.0')).to include('README.md has no')
   end
 end

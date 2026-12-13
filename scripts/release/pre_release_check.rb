@@ -4,6 +4,7 @@ require 'digest'
 require 'fileutils'
 require_relative 'github_runs'
 require_relative 'release_metadata'
+require_relative '../../lib/rock_books/cmd_line/help_text'
 
 module RockBooks
   module Release
@@ -45,8 +46,11 @@ module RockBooks
           verify_release_notes!
           puts "✓ Release notes found for #{@tag}"
 
-          verify_generated_versions!
-          puts "✓ README.md and the sample reports show version #{@version}"
+          verify_readme_help_text!
+          puts '✓ README.md has the current help text'
+
+          verify_sample_reports!
+          puts "✓ The sample reports show version #{@version}"
 
           verify_branch!
           puts '✓ On main branch'
@@ -102,12 +106,17 @@ module RockBooks
              "check whether they belong in #{@tag}."
       end
 
-      # The README's help text and the sample reports are generated output that includes the version.
-      private def verify_generated_versions!
-        unless read('README.md').scan(ReleaseMetadata::README_VERSION).uniq == [@version]
-          abort_with("The help text in README.md does not show version #{@version}.")
-        end
+      # The README has the output of `rock_books --help` in a code block, with a placeholder for
+      # the version so that it does not change with every release.
+      private def verify_readme_help_text!
+        help_text = HELP_TEXT.strip.sub("version #{VERSION} at", 'version x.y.z at')
+        return if read('README.md').include?("\n#{help_text}\n```")
 
+        abort_with('The help text in README.md is not current. Replace it with the output of ' \
+                   '`bundle exec exe/rock_books --help`, with x.y.z as the version, then commit and push.')
+      end
+
+      private def verify_sample_reports!
         reports = Dir.glob(SAMPLE_REPORTS)
         abort_with("No sample reports found in #{SAMPLE_REPORTS}") if reports.empty?
 
