@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require_relative '../../../../lib/rock_books/reports/balance_sheet'
+require_relative '../../../../lib/rock_books/reports/chart_of_accounts_report'
 require_relative '../../../../lib/rock_books/reports/income_statement'
 require_relative '../../../../lib/rock_books/reports/journal_report'
 require_relative '../../../../lib/rock_books/reports/multidoc_txn_report'
@@ -22,6 +23,7 @@ require_relative '../../../../lib/rock_books/reports/data/bs_is_section_data'
 RSpec.describe 'report constructors' do
   report_classes = [
     RockBooks::BalanceSheet,
+    RockBooks::ChartOfAccountsReport,
     RockBooks::IncomeStatement,
     RockBooks::JournalReport,
     RockBooks::MultidocTransactionReport,

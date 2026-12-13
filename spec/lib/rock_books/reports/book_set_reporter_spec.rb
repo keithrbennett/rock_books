@@ -37,8 +37,8 @@ RSpec.describe RockBooks::BookSetReporter do
         reporter.generate
       end
 
-      %w[balance_sheet income_statement receipts all_txns_by_date all_txns_by_amount
-        all_txns_by_acct].each do |name|
+      %w[balance_sheet income_statement chart_of_accounts receipts all_txns_by_date
+        all_txns_by_amount all_txns_by_acct].each do |name|
         expect(File.exist?(File.join(output_dir, 'txt', "#{name}.txt"))).to be true
         expect(File.exist?(File.join(output_dir, 'html', "#{name}.html"))).to be true
         pdf_path = File.join(output_dir, 'pdf', "#{name}.pdf")
@@ -54,6 +54,7 @@ RSpec.describe RockBooks::BookSetReporter do
       expect(index_html).to include('Balance Sheet')
       expect(index_html).to include('Income Statement')
       expect(index_html).to include('acct_ck.hsbc.html')
+      expect(index_html).to include('href="chart_of_accounts.html"')
       # The index page is self-contained, so it works offline: no scripts, external stylesheets,
       # frames, plugins, or CSS imports. Images are allowed, but only from local paths.
       expect(index_html).not_to match(/<script|<link|<iframe|<object|<embed|@import/i)
@@ -62,6 +63,13 @@ RSpec.describe RockBooks::BookSetReporter do
       balance_sheet_txt = File.read(File.join(output_dir, 'txt', 'balance_sheet.txt'))
       expect(balance_sheet_txt).to include('Balance Sheet')
       expect(balance_sheet_txt).to include('XYZ Consulting, Inc.')
+
+      chart_txt = File.read(File.join(output_dir, 'txt', 'chart_of_accounts.txt'))
+      book_set.chart_of_accounts.accounts.each do |account|
+        fields = [account.code, account.type.to_s.capitalize, account.name]
+        row = fields.map { |field| Regexp.escape(field) }.join(' +')
+        expect(chart_txt).to match(/^#{row}$/)
+      end
 
       # The generated text reports (including all amount and total formatting) must match the
       # tracked sample reports, apart from the generation timestamp and version (checked separately).
@@ -333,6 +341,8 @@ RSpec.describe RockBooks::BookSetReporter do
       end
 
       expect(reporter.get_all_report_data).not_to have_key(:receipts)
+      expect(reporter.get_all_report_data[:chart_of_accounts])
+        .to eq(title: '2020 Chart', accounts: chart.accounts)
       expect(File.exist?(File.join(output_dir, 'txt', 'receipts.txt'))).to be false
       expect(File.exist?(File.join(output_dir, 'html', 'receipts.html'))).to be false
 

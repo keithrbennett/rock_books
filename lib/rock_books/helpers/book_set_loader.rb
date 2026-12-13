@@ -82,6 +82,7 @@ module RockBooks
       index
       balance_sheet
       income_statement
+      chart_of_accounts
       receipts
       all_txns_by_acct
       all_txns_by_amount

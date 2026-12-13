@@ -35,7 +35,8 @@ RSpec.describe RockBooks::BookSetLoader do
       expect(book_set.extra_output_line).to be true
 
       reports = book_set.all_reports
-      expect(reports.keys).to contain_exactly(:bs_is, :journals, :txn_reports, :single_accounts, :receipts)
+      expect(reports.keys).to contain_exactly(:bs_is, :chart_of_accounts, :journals, :txn_reports,
+        :single_accounts, :receipts)
     end
   end
 
@@ -144,6 +145,10 @@ RSpec.describe RockBooks::BookSetLoader do
         .to raise_error(RockBooks::Error, /missing a required @title/)
 
       File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: Index\n")
+      expect { described_class.load(opts) }
+        .to raise_error(RockBooks::Error, /conflicts with a built-in report name/)
+
+      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: chart_of_accounts\n")
       expect { described_class.load(opts) }
         .to raise_error(RockBooks::Error, /conflicts with a built-in report name/)
     end

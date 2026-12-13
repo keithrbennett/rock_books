@@ -7,6 +7,7 @@ require_relative '../errors/error'
 require_relative '../version'
 
 require_relative 'balance_sheet'
+require_relative 'chart_of_accounts_report'
 require_relative 'data/bs_is_data'
 require_relative 'data/receipts_report_data'
 require_relative 'income_statement'
@@ -56,6 +57,7 @@ module RockBooks
         create_index_html
 
         do_statements
+        do_chart_of_accounts_report
         do_journals
         do_transaction_reports
         do_single_account_reports
@@ -73,18 +75,20 @@ module RockBooks
 
     def report_count
       bal_sheet_income_statement = 2
+      chart_of_accounts_count = 1
       journal_count = journals.size
       txn_report_count = 3
       single_account_count = chart_of_accounts.accounts.size
       receipt_report_count = receipts_enabled? ? 1 : 0
-      bal_sheet_income_statement + journal_count + txn_report_count +
-        single_account_count + receipt_report_count
+      bal_sheet_income_statement + chart_of_accounts_count + journal_count +
+        txn_report_count + single_account_count + receipt_report_count
     end
 
     def get_all_report_data # rubocop:disable Naming/AccessorMethodName
       reports = {}
 
       reports[:bs_is] = BsIsData.new(context)
+      reports[:chart_of_accounts] = chart_of_accounts_data
 
       reports[:journals] = journals.to_h do |journal|
         [journal.short_name, JournalData.new(journal: journal, context: context).fetch]
@@ -118,6 +122,17 @@ module RockBooks
 
       inc_stat_text_report = IncomeStatement.new(data: bs_is_data.inc_stat_data, context: context).generate
       write_report(:income_statement, inc_stat_text_report)
+    end
+
+
+    private def chart_of_accounts_data
+      { title: chart_of_accounts.title, accounts: chart_of_accounts.accounts }
+    end
+
+
+    private def do_chart_of_accounts_report
+      text_report = ChartOfAccountsReport.new(data: chart_of_accounts_data, context: context).generate
+      write_report(:chart_of_accounts, text_report)
     end
 
 

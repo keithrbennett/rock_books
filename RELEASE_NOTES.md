@@ -27,6 +27,10 @@ If you use RockBooks only from the command line, the
   for `supplis`.
 * **Better error messages:** validation errors include file paths, and parse
   errors include 1-based line numbers.
+* **Chart of accounts report:** `write_reports` also writes the chart of
+  accounts (`chart_of_accounts.txt`, `.pdf`, and `.html`), with a button for it
+  on the HTML index page. It is also in `BookSet#all_reports`, as
+  `:chart_of_accounts`.
 * **`mkdown2pdf` command:** a standalone CLI that renders Markdown files to PDF
   and HTML.
 
@@ -155,7 +159,8 @@ Except where noted, each of the following is now an error.
   tolerance. Any imbalance raises `TransactionNotBalancedError`.
 * **`@debit_or_credit`:** invalid values.
 * **Short names:** a missing, duplicate, reserved, or invalid `@short_name`. It
-  must match `/\A\w[\w.-]*\z/`.
+  must match `/\A\w[\w.-]*\z/`. The reserved names are those of the built-in
+  reports, now including `chart_of_accounts`.
 * **`@date_prefix`:** a value that cannot begin a valid `YYYY-MM-DD` date, even
   if no entries use it.
 * **Malformed directives:** a line that starts with the name of a journal

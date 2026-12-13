@@ -1,0 +1,14 @@
+<%= banner_line %>
+<%= fn_center.(entity || 'Unspecified Entity') %>
+<%= fn_center.(title) %>
+<%= fn_center.(accounting_period) %>
+
+<%= fn_center.(generated) %>
+<%= banner_line %>
+
+
+<%= fn_format_row.('Code', 'Type', 'Name') %>
+<%= fn_format_row.('----', '----', '----') %>
+<% accounts.each do |account| -%>
+<%= fn_format_row.(account.code, account.type.to_s.capitalize, account.name) %>
+<% end -%>
