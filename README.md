@@ -208,10 +208,11 @@ Bug reports and pull requests are welcome on GitHub at
 <https://github.com/keithrbennett/rock_books>.
 
 After cloning, run `bin/setup` to install the dependencies, and
-`bin/setup-hooks` to run RuboCop and the tests before each commit. These skip
-the specs that build and install the gem, which CI always runs. If your change
-affects packaging (the gemspec, the executables, or which files the gem
-includes), run them too, with `PACKAGING=1 bundle exec rspec`.
+`bin/setup-hooks` to run RuboCop and the tests before each commit. The tests
+skip the specs that build and install the gem, which CI runs for pull requests
+and pushes to `main`. If your change affects packaging (the gemspec, the
+executables, or which files the gem includes), run them too, with
+`PACKAGING=1 bundle exec rspec`.
 
 [RELEASING.md](https://github.com/keithrbennett/rock_books/blob/main/RELEASING.md)
 describes how to release a new version.

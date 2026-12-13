@@ -12,7 +12,8 @@ require_relative 'support/output_helpers'
 
 RSpec.configure do |config|
   # Examples tagged :packaging build the gem and install it. They check the packaging rather than
-  # the code, so they run only with PACKAGING=1, which CI sets.
+  # the code, so they run only with PACKAGING=1, which CI sets. To rerun failed ones with
+  # --only-failures, set it too; otherwise they are left out, and the run passes.
   config.filter_run_excluding :packaging unless ENV['PACKAGING'] == '1'
 
   # Enable flags like --only-failures and --next-failure
