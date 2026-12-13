@@ -1,0 +1,23 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Checks that main is ready to release and builds the gem. See RELEASING.md.
+
+require 'optparse'
+require_relative '../scripts/release/pre_release_check'
+
+options = {}
+parser = OptionParser.new do |opts|
+  opts.banner = 'Usage: bin/pre-release-check [--rerun-ci]'
+  opts.on('--rerun-ci', 'Start new CI and security runs even if HEAD already passed') do
+    options[:rerun_ci] = true
+  end
+end
+begin
+  parser.parse!
+rescue OptionParser::ParseError => e
+  abort "#{e.message}\n#{parser}"
+end
+abort parser.to_s unless ARGV.empty?
+
+RockBooks::Release::PreReleaseCheck.new(**options).call

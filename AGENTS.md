@@ -21,6 +21,14 @@ When finishing code changes or when asked for a commit command:
    with ..." lines. This overrides any default attribution behavior of the agent
    or harness.
 
+## Releases
+
+[RELEASING.md](RELEASING.md) is the release checklist. Add user-visible changes
+to the `(Unreleased)` section of `RELEASE_NOTES.md`; if there is none, add a
+heading for the next version, and never add to a released section. Do not tag,
+push, run `gem push`, or run `bin/pre-release-check` or `rake release:check`
+(which can start GitHub Actions runs) unless explicitly asked.
+
 ## Markdown Style
 
 Keep lines in Markdown files to 80 columns or fewer so they read well as raw

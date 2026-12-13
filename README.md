@@ -207,6 +207,11 @@ many conveniences of traditional accounting software programs, such as:
 Bug reports and pull requests are welcome on GitHub at
 <https://github.com/keithrbennett/rock_books>.
 
+After cloning, run `bin/setup` to install the dependencies, and
+`bin/setup-hooks` to run RuboCop and the tests before each commit.
+[RELEASING.md](https://github.com/keithrbennett/rock_books/blob/main/RELEASING.md)
+describes how to release a new version.
+
 
 ## License
 

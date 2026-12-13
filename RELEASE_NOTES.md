@@ -71,6 +71,10 @@
   discarded rather than used by later commands.
 * Replace Travis CI with GitHub Actions (Ruby 3.3, 3.4, 4.0) and add RuboCop
   configuration.
+* Add release scripts and a checklist
+  ([RELEASING.md](https://github.com/keithrbennett/rock_books/blob/main/RELEASING.md)),
+  and weekly security audits of the dependencies. `rake release`, which
+  published the gem without any checks, is removed.
 * **Breaking / Migration notes:**
   * When more than one error is found in the input files, a
     `RockBooks::MultipleErrors` is raised, with the individual errors in its

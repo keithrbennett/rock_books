@@ -1,0 +1,34 @@
+name: Security
+
+# Separate from ci.yml so the weekly run audits for newly published advisories
+# without rerunning the tests and RuboCop.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 6 * * 1' # Mondays 06:17 UTC
+  workflow_dispatch: # bin/pre-release-check starts a run if HEAD has no passing one
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          # Only the newest Ruby: this is mainly for the gems. Advisories for
+          # users' older Rubies are not something this project can fix.
+          ruby-version: '4.0'
+          bundler: '4'
+          bundler-cache: true
+
+      - name: Audit dependencies and Ruby
+        run: bundle exec rake security

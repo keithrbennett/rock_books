@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch: # bin/pre-release-check starts a run if HEAD has no passing one
 
 permissions:
   contents: read
