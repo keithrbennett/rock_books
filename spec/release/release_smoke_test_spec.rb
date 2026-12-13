@@ -26,7 +26,26 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
     capture_output(swallow_exit: true) { described_class.new(file).call }
   end
 
-  it 'passes for the gem built from this checkout' do
+  # Needs no real gem. The checks pass, except those given a failure message.
+  def stubbed_smoke_test(failures = {})
+    File.write(gem_file, 'stands in for a gem; only its SHA256 is read')
+    described_class.new(gem_file).tap do |script|
+      allow(script).to receive_messages(
+        gem_spec:                 Gem::Specification.new('rock_books', '1.0.0'),
+        stage_dependencies:       nil,
+        install:                  nil,
+        check_docs:               nil,
+        check_help:               nil,
+        check_mkdown2pdf_version: nil,
+        check_output:             nil,
+        check_write_reports:      nil,
+        check_mkdown2pdf:         nil,
+        **failures
+      )
+    end
+  end
+
+  it 'passes for the gem built from this checkout', :packaging do
     build_gem
     _result, out, err = smoke_test
     expect(err).to be_empty
@@ -34,13 +53,41 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
     expect(out).not_to include('✗')
   end
 
-  it 'fails if the gem lacks files that it needs' do
+  it 'fails if the gem lacks files that it needs', :packaging do
     build_gem(without: /\.erb\z|MANUAL/)
     result, out, err = smoke_test
     expect(result).to be_a(SystemExit)
     expect(out).to include('✗ the documentation is packaged: missing or empty: MANUAL.md',
       '✗ rock_books write_reports writes reports')
     expect(err).to match(/ERROR: \d smoke test check\(s\) failed/)
+  end
+
+  it 'stages the dependencies, installs the gem, and passes if every check does' do
+    script = stubbed_smoke_test
+    expect(script).to receive(:stage_dependencies).ordered
+    expect(script).to receive(:install).ordered
+    expect(script).to receive(:check_docs).ordered
+
+    result, out, err = capture_output(swallow_exit: true) { script.call }
+    expect(result).not_to be_a(SystemExit)
+    expect(out).to end_with("Smoke test passed for rock_books.gem.\n")
+    expect(out).not_to include('✗')
+    expect(err).to be_empty
+  end
+
+  it 'runs every check, then aborts if any failed' do
+    script = stubbed_smoke_test(check_docs: 'no docs', check_write_reports: 'no reports')
+    result, out, err = capture_output(swallow_exit: true) { script.call }
+    expect(result).to be_a(SystemExit)
+    expect(out).to end_with(<<~TEXT)
+      ✗ the documentation is packaged: no docs
+      ✓ rock_books --help shows the version
+      ✓ mkdown2pdf --version shows the version
+      ✓ rock_books check accepts the sample data
+      ✗ rock_books write_reports writes reports: no reports
+      ✓ mkdown2pdf renders the manual
+    TEXT
+    expect(err).to include('ERROR: 2 smoke test check(s) failed for rock_books.gem')
   end
 
   it 'rejects missing and invalid gem files' do

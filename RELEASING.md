@@ -46,11 +46,14 @@ The sample reports are regenerated because they include the version.
 ## 3. Commit and push
 
 ```bash
-bundle exec rake test
+PACKAGING=1 bundle exec rake test
 git add -u
 git commit -m "Release version $VERSION"
 git push origin main
 ```
+
+`PACKAGING=1` includes the specs that build and install the gem. Otherwise they
+run only in CI.
 
 ## 4. Check and build
 

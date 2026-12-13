@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Also run the specs that build and install the gem, which a plain `rspec`
+  # skips.
+  PACKAGING: '1'
+
 jobs:
   test:
     runs-on: ubuntu-latest

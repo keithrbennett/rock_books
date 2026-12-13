@@ -32,7 +32,7 @@ rescue LoadError
   end
 end
 
-desc 'Run full test suite (rubocop + rspec)'
+desc 'Run RuboCop and the specs (PACKAGING=1 includes those that build and install the gem)'
 task test: %i[rubocop spec]
 
 task default: :spec
