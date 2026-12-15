@@ -13,9 +13,16 @@ module RockBooks
       RUN_FIELDS = 'databaseId,headSha,workflowName,status,conclusion,event,startedAt,url'
 
       def runs_for_commit(sha, *options)
-        json = run_command(['gh', 'run', 'list', '--commit', sha, '--limit', '100', '--json', RUN_FIELDS,
-          *options])
-        JSON.parse(json).select { |run| run['headSha'] == sha }
+        list_runs('--commit', sha, '--limit', '100', '--json', RUN_FIELDS, *options)
+          .select { |run| run['headSha'] == sha }
+      end
+
+      # The runs `gh run list` gives for these options, parsed.
+      def list_runs(*options)
+        runs = JSON.parse(run_command(['gh', 'run', 'list', *options]))
+        return runs if runs.is_a?(Array) && runs.all?(Hash)
+
+        abort_with("gh's list of runs is not a list of runs: #{runs.inspect[0, 100]}")
       rescue JSON::ParserError => e
         abort_with("Could not parse gh's list of runs: #{e.message}")
       end

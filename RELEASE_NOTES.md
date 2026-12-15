@@ -93,6 +93,8 @@ If you use RockBooks only from the command line, the
   ([RELEASING.md](https://github.com/keithrbennett/rock_books/blob/main/RELEASING.md)),
   and weekly security audits of the dependencies.
 * Removed `rake release`, which published the gem without any checks.
+* The gemspec refuses to load outside a git checkout, or if git tracks none of
+  the files to package, instead of building a gem without any files.
 * Aligned the gemspec and README license metadata to Apache-2.0, matching
   `LICENSE.txt`.
 * Added an attribution and license notice (`assets/fonts/README.md`) for the

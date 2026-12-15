@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'English'
+
 lib = File.expand_path('lib', __dir__)
 $LOAD_PATH.unshift(lib) unless $LOAD_PATH.include?(lib)
 require 'rock_books/version'
@@ -24,10 +26,22 @@ Gem::Specification.new do |spec|
   #   raise 'RubyGems 2.0 or newer is required to protect against public gem pushes.'
   # end
 
-  spec.files = `git ls-files -z`.split("\x0").select do |f|
-    f.match?(%r{\A(lib|exe|assets)/}) ||
-      f.match?(%r{\Asample_data/minimal/(rockbooks-inputs|receipts)/}) ||
-      %w[LICENSE.txt README.md MANUAL.md REPORTS.md RELEASE_NOTES.md].include?(f)
+  # Only git-tracked files are packaged, so untracked local files cannot leak into the gem.
+  spec.files = Dir.chdir(__dir__) do
+    tracked = `git ls-files -z`
+    # Otherwise, outside a git checkout, this would build a gem with no files. Bundler evaluates
+    # this gemspec too (the Gemfile's `gemspec`), so `bundle install` and `bundle exec` also need
+    # a git checkout.
+    raise '`git ls-files` failed; build the gem from a git checkout' unless $CHILD_STATUS.success?
+
+    files = tracked.split("\x0").select do |f|
+      f.match?(%r{\A(lib|exe|assets)/}) ||
+        f.match?(%r{\Asample_data/minimal/(rockbooks-inputs|receipts)/}) ||
+        %w[LICENSE.txt README.md MANUAL.md REPORTS.md RELEASE_NOTES.md].include?(f)
+    end
+    raise 'git tracks none of the files to package; commit or add them before building' if files.empty?
+
+    files
   end
   spec.bindir        = 'exe'
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }

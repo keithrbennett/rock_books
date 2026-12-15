@@ -138,7 +138,9 @@ patch version. Do not reuse the version number or move the tag.
 ## Related Tasks
 
 - `bundle exec rake ci` shows the status of the GitHub Actions runs for the
-  current commit, with the logs of any failed jobs.
+  current commit, with the logs of any failed jobs. If the commit has no runs,
+  as when it is not pushed yet, it shows those of the newest run's commit on
+  the current branch or, if it has none, on `main`, and fails.
 - `bundle exec rake security` checks the dependencies and Ruby for known
   vulnerabilities. The Security workflow also runs it weekly.
 

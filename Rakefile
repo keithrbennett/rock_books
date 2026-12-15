@@ -56,7 +56,8 @@ namespace :release do
   end
 end
 
-desc "Show the GitHub Actions status of HEAD's commit, with the logs of any failed jobs"
+desc "Show the GitHub Actions status of HEAD's commit (or, if it has no runs, of the newest run's " \
+     'commit on its branch, else on main), with the logs of any failed jobs'
 task :ci do
   RockBooks::Release::CiStatus.new.call
 end
