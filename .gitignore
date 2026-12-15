@@ -8,3 +8,5 @@ untracked/
 .rspec_status
 Gemfile.lock
 *.gem
+# Left by `rake docs:screenshot` only if it is killed while writing the image.
+assets/doc-images/*.partial.png

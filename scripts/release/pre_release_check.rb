@@ -3,6 +3,7 @@
 require 'digest'
 require 'fileutils'
 require_relative 'github_runs'
+require_relative '../docs/sample_index_screenshot'
 require_relative 'release_metadata'
 require_relative '../../lib/rock_books/cmd_line/help_text'
 
@@ -51,6 +52,9 @@ module RockBooks
 
           verify_sample_reports!
           puts "✓ The sample reports show version #{@version}"
+
+          verify_screenshot!
+          puts '✓ The README screenshot is of the current sample index page'
 
           verify_branch!
           puts '✓ On main branch'
@@ -125,6 +129,13 @@ module RockBooks
 
         abort_with("#{outdated.size} sample report(s) do not show version #{@version}, such as " \
                    "#{outdated.min}. Run bin/regenerate-sample-reports, then commit and push.")
+      end
+
+      private def verify_screenshot!
+        return if Docs::SampleIndexScreenshot.new(root: @root).current?
+
+        abort_with("#{Docs::SampleIndexScreenshot::IMAGE} is not of the current sample index page. Run " \
+                   '`bundle exec rake docs:screenshot`, look at the image, then commit and push.')
       end
 
       # A PDF's text is compressed, but its metadata is not: RBCreator is in hexadecimal UTF-16.

@@ -42,6 +42,10 @@ in place and adds the prerelease's heading below it. Before the final release,
 move the prereleases' notes up under `### v0.14.0 (Unreleased)`.
 
 The sample reports are regenerated because they include the version.
+`bin/regenerate-sample-reports` also says if the sample index page changed in
+any other way, so that the screenshot of it in `README.md` and `REPORTS.md` is
+out of date. Then run `bundle exec rake docs:screenshot` (see
+[Related Tasks](#related-tasks)) and look at the new image.
 
 ## 3. Commit and push
 
@@ -71,6 +75,8 @@ It checks that:
 - the README's help text matches the output of `rock_books --help`, except for
   the version, which is `x.y.z` in the README
 - the sample reports show the version
+- the screenshot of the sample index page is of the current page, apart from
+  the version
 - the tag does not exist yet
 - the newest runs of the `ci.yml` and `security.yml` workflows for this commit
   passed. It waits for a run in progress, and starts a new one if there is none
@@ -141,7 +147,17 @@ patch version. Do not reuse the version number or move the tag.
   current commit, with the logs of any failed jobs. If the commit has no runs,
   as when it is not pushed yet, it shows those of the newest run's commit on
   the current branch or, if it has none, on `main`, and fails.
+- `bundle exec rake docs:screenshot` retakes the screenshot of the sample index
+  page (`assets/doc-images/sample-index-html.png`) if the page changed. It needs
+  Chrome or Chromium (or set `CHROME` to its path) and ImageMagick. The page is
+  pictured with `x.y.z` as its version, so a new version alone does not change
+  it; `FORCE=1` retakes it anyway. The SHA256 of the page it pictured is in
+  `sample-index-html.png.sha256`, which the pre-release check compares. Any
+  change to the page's HTML counts, even one the image cannot show, such as in
+  the collapsed lists; the retaken image is then usually unchanged, and only the
+  `.sha256` file changes.
 - `bundle exec rake security` checks the dependencies and Ruby for known
   vulnerabilities. The Security workflow also runs it weekly.
 
-The scripts are in `scripts/release/`, and are not included in the gem.
+The scripts are in `scripts/release/` and `scripts/docs/`, and are not included
+in the gem.

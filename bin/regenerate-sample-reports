@@ -15,6 +15,7 @@ require 'fileutils'
 require 'ostruct'
 require_relative '../lib/rock_books/helpers/book_set_loader'
 require_relative '../lib/rock_books/reports/book_set_reporter'
+require_relative '../scripts/docs/sample_index_screenshot'
 
 # Just after the end of the sample books' 2018 accounting period.
 # The specs use the same time (search for 'Time.utc(2019, 1, 1)'); change them together.
@@ -39,3 +40,7 @@ Dir.chdir(sample_dir) do
 end
 
 puts "Regenerated #{File.join(sample_dir, RockBooks::DEFAULT_OUTPUT_DIR.delete_prefix('./'))}"
+unless RockBooks::Docs::SampleIndexScreenshot.new.current?
+  puts "The index page changed, so #{RockBooks::Docs::SampleIndexScreenshot::IMAGE} is out of date. " \
+       'Run `bundle exec rake docs:screenshot`.'
+end

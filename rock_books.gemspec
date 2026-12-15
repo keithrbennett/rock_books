@@ -35,7 +35,7 @@ Gem::Specification.new do |spec|
     raise '`git ls-files` failed; build the gem from a git checkout' unless $CHILD_STATUS.success?
 
     files = tracked.split("\x0").select do |f|
-      f.match?(%r{\A(lib|exe|assets)/}) ||
+      (f.match?(%r{\A(lib|exe|assets)/}) && f != 'assets/doc-images/sample-index-html.png.sha256') ||
         f.match?(%r{\Asample_data/minimal/(rockbooks-inputs|receipts)/}) ||
         %w[LICENSE.txt README.md MANUAL.md REPORTS.md RELEASE_NOTES.md].include?(f)
     end

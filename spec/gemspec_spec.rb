@@ -71,5 +71,8 @@ RSpec.describe 'rock_books.gemspec' do
     expect(spec.executables).to include('rock_books')
     expect(spec.files).to include('lib/rock_books.rb', 'README.md')
     expect(spec.files).not_to include(a_string_starting_with('spec/'))
+    # The README's image, but not the digest the release check compares it by.
+    expect(spec.files).to include('assets/doc-images/sample-index-html.png')
+    expect(spec.files).not_to include('assets/doc-images/sample-index-html.png.sha256')
   end
 end

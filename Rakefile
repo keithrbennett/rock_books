@@ -4,6 +4,7 @@
 # publishes without the checks in RELEASING.md.
 require 'bundler/gem_helper'
 require 'rspec/core/rake_task'
+require_relative 'scripts/docs/sample_index_screenshot'
 require_relative 'scripts/release/ci_status'
 require_relative 'scripts/release/pre_release_check'
 require_relative 'scripts/release/release_bump'
@@ -60,6 +61,13 @@ desc "Show the GitHub Actions status of HEAD's commit (or, if it has no runs, of
      'commit on its branch, else on main), with the logs of any failed jobs'
 task :ci do
   RockBooks::Release::CiStatus.new.call
+end
+
+namespace :docs do
+  desc 'Retake the screenshot of the sample index page in the README if the page changed (FORCE=1: always)'
+  task :screenshot do
+    RockBooks::Docs::SampleIndexScreenshot.new.call(force: ENV['FORCE'] == '1')
+  end
 end
 
 namespace :security do

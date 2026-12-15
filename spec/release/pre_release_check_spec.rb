@@ -13,6 +13,7 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
   let(:repo) { tmp_dir.join('repo') }
   let(:sample_report) { 'sample_data/minimal/rockbooks-reports/txt/balance_sheet.txt' }
   let(:sample_pdf) { 'sample_data/minimal/rockbooks-reports/pdf/balance_sheet.pdf' }
+  let(:screenshot) { RockBooks::Docs::SampleIndexScreenshot }
   let(:readme) { "# Help\n\n```\n#{RockBooks::HELP_TEXT.strip.sub(RockBooks::VERSION, 'x.y.z')}\n```\n" }
   let(:head_sha) { git('rev-parse', 'HEAD') }
   # The responses to successive `gh run list` calls for each workflow; the last one repeats.
@@ -42,6 +43,7 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
     write('README.md', readme)
     write(sample_report, "by RockBooks version 0.14.0\n")
     write(sample_pdf, pdf_metadata('0.14.0'))
+    write_index_page_and_screenshot
     commit_and_push
     fake_external_commands
   end
@@ -59,6 +61,15 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
   def write(path, content)
     repo.join(path).dirname.mkpath
     repo.join(path).write(content)
+  end
+
+  # Writes the sample index page, and an image and digest that are current for it. The image was
+  # taken for an earlier version: a new version alone does not need a new screenshot.
+  def write_index_page_and_screenshot
+    write(screenshot::PAGE, "<p>by RockBooks version 0.13.0</p>\n")
+    write(screenshot::IMAGE, "#{screenshot::PNG_SIGNATURE}image#{screenshot::PNG_END}")
+    write(screenshot::DIGEST_FILE, "#{screenshot.new(root: repo).page_digest}\n")
+    write(screenshot::PAGE, "<p>by RockBooks version 0.14.0</p>\n")
   end
 
   # As Prawn writes it.
@@ -123,7 +134,8 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
 
     sha256 = Digest::SHA256.hexdigest('gem bytes')
     expect(err).to be_empty
-    expect(out).to include('Using successful ci.yml run 1', 'Using successful security.yml run 2',
+    expect(out).to include('The README screenshot is of the current sample index page',
+      'Using successful ci.yml run 1', 'Using successful security.yml run 2',
       "Built from commit: #{head_sha}", "SHA256: #{sha256}",
       "git tag -a v0.14.0 -m 'Version 0.14.0' #{head_sha}", 'gem push pkg/release/rock_books-0.14.0.gem')
     expect(started_workflows + watched_runs).to be_empty
@@ -197,6 +209,13 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
       write(sample_report, '')
       commit_and_push
       expect(failed_check).to include("such as #{sample_report}")
+    end
+
+    it 'must have a screenshot of the current sample index page' do
+      write(screenshot::PAGE, "<p>by RockBooks version 0.14.0</p>\n<p>A new button</p>\n")
+      commit_and_push
+      expect(failed_check).to include("#{screenshot::IMAGE} is not of the current sample index page",
+        'rake docs:screenshot')
     end
 
     it 'must have sample reports' do

@@ -114,6 +114,9 @@ If you use RockBooks only from the command line, the
   publishing the gem to RubyGems.org requires multi-factor authentication.
 * Added an attribution and license notice (`assets/fonts/README.md`) for the
   bundled JetBrains Mono font (Apache-2.0).
+* The README's screenshot of the report index page shows the sample data and is
+  current. `rake docs:screenshot` retakes it when the page changes, and the
+  pre-release check fails if it is out of date.
 
 #### Breaking Changes: Requirements
 
