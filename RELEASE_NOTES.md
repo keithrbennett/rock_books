@@ -22,6 +22,9 @@ If you use RockBooks only from the command line, the
     checked.
   * If one of the chart of accounts' dates is invalid, entries are checked
     against the other, and the invalid one is shown as `(unknown)`.
+  * Two problems are reported before the files' contents are checked: input
+    files that are not valid UTF-8, and anything other than exactly one chart
+    of accounts. Correct them to see the other errors.
 * **Account code suggestions:** when a journal uses a code that is not in the
   chart of accounts, similar ones are suggested, e.g. `Did you mean 'supplies'?`
   for `supplis`.
@@ -33,6 +36,10 @@ If you use RockBooks only from the command line, the
   `:chart_of_accounts`.
 * **`mkdown2pdf` command:** a standalone CLI that renders Markdown files to PDF
   and HTML.
+* **Blank line between transactions:** the journal, all-transactions, and
+  single-account reports separate transactions with a blank line. This is on by
+  default, so these reports are longer than before; turn it off with
+  `--no-extra_output_line` (or `-e false`).
 
 #### Bug Fixes
 
@@ -74,7 +81,7 @@ If you use RockBooks only from the command line, the
 * **Report templates:** each is read and compiled once per process instead of on
   every render. Report output is unchanged.
   * An edited bundled template takes effect only in a new process (the next
-    `rockbooks` run, or after restarting `rockbooks --shell`).
+    `rock_books` run, or after restarting `rock_books --shell`).
   * A template rendered inside another (other than inside itself) can no longer
     overwrite that template's output.
 * **Input files:** each is read once when loading a book set, instead of once to
@@ -84,6 +91,12 @@ If you use RockBooks only from the command line, the
   instead of for every report and account.
 * **Account lookup:** accounts are found by code with a hash instead of by
   scanning the account list.
+* **Receipts report:** existing and missing receipts are sorted by receipt path,
+  then journal, and each receipt is listed once per journal.
+* **Generation time:** all the reports of a run show the same time, and a UTC
+  time is shown once instead of as `<time> (<same time>)`.
+* **Index page:** the "Original Input Documents" button is now labeled "Original
+  Input Documents (including Journals)".
 
 #### Project and Packaging
 
@@ -97,6 +110,8 @@ If you use RockBooks only from the command line, the
   the files to package, instead of building a gem without any files.
 * Aligned the gemspec and README license metadata to Apache-2.0, matching
   `LICENSE.txt`.
+* The gemspec's homepage is the GitHub repository instead of a placeholder, and
+  publishing the gem to RubyGems.org requires multi-factor authentication.
 * Added an attribution and license notice (`assets/fonts/README.md`) for the
   bundled JetBrains Mono font (Apache-2.0).
 
@@ -115,10 +130,13 @@ If you use RockBooks only from the command line, the
     individual non-report files (e.g. `rock_books/documents/journal`) can be
     required, but anything that loads `prawn`, including `require 'rock_books'`
     itself, fails with a version conflict.
-* **Runtime dependency versions:** the minimums are raised to the current
-  releases: `amazing_print` `~> 3.0` (was `>= 1.4.0, < 2`), `kramdown`
-  `~> 2.6`, `matrix` `~> 0.4.3`, `ostruct` `~> 0.6, >= 0.6.3`, `prawn`
-  `~> 2.5`, `pry` `~> 0.16`, and `tty-progressbar` `~> 0.18, >= 0.18.3`.
+* **New runtime dependencies:** `kramdown` `~> 2.6` and `kramdown-parser-gfm`
+  `~> 1.1` (for `mkdown2pdf`), and `matrix` `~> 0.4.3` and `ostruct`
+  `~> 0.6, >= 0.6.3` (no longer default gems in newer Rubies).
+* **Raised dependency versions:** `amazing_print` `~> 3.0` (was
+  `>= 1.4.0, < 2`), `prawn` `~> 2.5` (was `>= 2.4.0, < 3`), `pry` `~> 0.16`
+  (was `>= 0.14.2, < 2`), and `tty-progressbar` `~> 0.18, >= 0.18.3` (was
+  `0.18.2`).
   * With `amazing_print` 3, the metadata comment at the top of each HTML report
     writes its keys as `RBCreator: "..."` instead of `:RBCreator => "..."`.
 
@@ -151,6 +169,9 @@ Except where noted, each of the following is now an error.
 ##### Chart of Accounts
 
 * Malformed lines.
+* **Account codes:** a character other than a letter, digit, underscore,
+  hyphen, or period anywhere in the code. Previously only the last character was
+  checked.
 * Duplicate account codes.
 * A `@start_date` later than the `@end_date`.
 
@@ -169,6 +190,9 @@ Except where noted, each of the following is now an error.
 * **Short names:** a missing, duplicate, reserved, or invalid `@short_name`. It
   must match `/\A\w[\w.-]*\z/`. The reserved names are those of the built-in
   reports, now including `chart_of_accounts`.
+  * Duplicate and reserved names are found regardless of letter case, e.g.
+    `Visa` and `visa`.
+  * `@short_name` must come before the first entry.
 * **`@date_prefix`:** a value that cannot begin a valid `YYYY-MM-DD` date, even
   if no entries use it.
 * **Malformed directives:** a line that starts with the name of a journal
@@ -302,7 +326,6 @@ These now take keyword arguments. Positional calls raise `ArgumentError`.
     acct_amounts_filter: nil)`
   * `DateRangeError.new(date:, start_date:, end_date:, extra_string: nil)`
   * `ChartOfAccounts.new(input_lines, filespec: nil)`
-  * `MarkdownProcessor.render_pdf(pdf_filespec, markdown_content, metadata: {})`
 
 ##### Renamed
 
@@ -332,6 +355,7 @@ argument in place.
   account codes in the entry line itself, and only `Journal` validates the
   journal's main account, when it parses `@account_code`.
 * **`JournalEntryBuilder`:** `validate_acct_amount_token_array_size`.
+* **`Journal::Entry`:** this unused `Struct` is removed.
 
 ##### Other Changes
 
@@ -339,8 +363,16 @@ argument in place.
   regular expression.
 * `ChartOfAccounts`'s parsing methods (`parse_line`, `parse_lines`,
   `parse_date`, `check_for_missing_fields`) are private.
-* The parameters of `JournalEntryBuilder`'s `convert_amounts_to_decimals` and
-  `build_acct_amount_array` have changed.
+* `JournalEntryBuilder#convert_amounts_to_floats` is now
+  `convert_amounts_to_decimals(tokens, collector)`, and
+  `build_acct_amount_array` takes a third argument, `collector`.
+* `BookSetReporter.new(book_set, report_time: Time.now)` replaces
+  `BookSetReporter.new(book_set, output_dir, filter = nil)`. The output
+  directory comes from the book set's run options.
+* `ReportContext.new(book_set, report_time: Time.now)` replaces the `Struct`
+  `ReportContext.new(chart_of_accounts, journals, page_width)`. It is now a
+  plain class, without `Struct` methods or setters; its readers include
+  `report_time` and those delegated to the book set.
 * `BookSetReporter#progress_bar` is created by each `generate` call (so a
   reporter can run again after a failure), and is `nil` before the first one.
 

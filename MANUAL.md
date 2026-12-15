@@ -181,8 +181,9 @@ as opposed to input records, will be expressed as lines beginning with `@`:
 Every journal must include `@doc_type`, `@title`, and a unique `@short_name`
 (starting with an ASCII letter, digit, or underscore, containing only ASCII
 letters, digits, underscores, hyphens, and periods, and not matching a built-in
-report name). Lines matching `@<name>:` (starting with a letter or underscore)
-are parsed as directives; unknown directives raise an error. In journals, so do
+report name, ignoring letter case) that comes before the first entry. Lines
+matching `@<name>:` (starting with a letter or underscore) are parsed as
+directives; unknown directives raise an error. In journals, so do
 lines that start with the name of a journal directive but lack either the colon
 or the `@` (e.g. `@date_prefix 2021-` or `account_code: ck_abc`). The exception
 is `title:` without the `@`, which is accepted as description text. A
@@ -268,10 +269,20 @@ hexadecimal (`0x10`) forms. Each transaction's amounts must balance exactly.
 Pretty much everything in this application assumes the presence of a chart of
 accounts listing the accounts, including their codes, types, and names.
 
-You'll need to provide a chart of accounts file that includes the following line
-in the header:
+You'll need to provide a chart of accounts file whose header includes all of the
+following properties:
 
-`@doc_type: chart_of_accounts`
+```
+@doc_type: chart_of_accounts
+@title: Chart of Accounts - 2018
+@entity: XYZ Consulting, Inc.
+@start_date: 2018-01-01
+@end_date: 2018-12-31
+```
+
+The entity is the name of the business the books are for, and the start and end
+dates are those of the reporting period. The start date may not be later than
+the end date, and every journal entry must fall within the period.
 
 This file should contain the accounts
 that will be used. Each account should contain the following fields:
@@ -297,8 +308,9 @@ Although hyphens and underscores are typically used to logically separate string
 fragments, we recommend periods; they're much easier to type, and you'll be
 doing a _lot_ of typing.
 
-Each account code must be unique within the chart of accounts; a repeated code
-is rejected with an error.
+Account codes may contain only letters, digits, underscores, hyphens, and
+periods. Each account code must be unique within the chart of accounts; a
+repeated code is rejected with an error.
 
 There is no maximum length for account codes, and reports will automatically
 align based on the longest account code. However, keep in mind that you will
@@ -370,6 +382,10 @@ the cash account), you would set the property to `debit`:
 ```
 @debit_or_credit: debit
 ```
+
+The value must be either `debit` or `credit`. If the property is omitted, the
+direction of the journal's account (`@account_code`) in the chart of accounts is
+used.
 
 
 #### General Journal

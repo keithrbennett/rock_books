@@ -150,9 +150,9 @@ and, where applicable, line numbers. If there are any, the messages are written
 to standard error and the exit code is nonzero. All commands that read the input
 files report errors in this way.
 
-`check` ignores receipts; use `rock_books receipts x` to find missing receipts.
-Run from the command line, it does not need a receipts directory. Starting the
-shell does, though, unless `--no-receipts` is specified.
+`check` ignores receipts; use `rock_books receipts x` to find missing and
+unused receipts. Run from the command line, it does not need a receipts
+directory. Starting the shell does, though, unless `--no-receipts` is specified.
 
 #### Rendering Markdown Notes (`mkdown2pdf`)
 
@@ -199,6 +199,8 @@ many conveniences of traditional accounting software programs, such as:
 
 
 ## Installation
+
+RockBooks requires Ruby 3.3 or later.
 
     $ gem install rock_books
 

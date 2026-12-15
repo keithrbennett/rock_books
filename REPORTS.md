@@ -83,8 +83,9 @@ date/time in the filename, e.g. `2021-01-25_17-32-02_2020-bbs-data.zip`.)
 ## Supporting Documents
 
 The "Supporting Documents" buttons merely link you to the corresponding
-directories extracted from the zip file. The "Original Input Documents" are the
-text files in which the client has recorded the transactions.
+directories extracted from the zip file. The "Original Input Documents
+(including Journals)" are the text files in which the client has recorded the
+transactions.
 
 ## Invoices and Receipts
 
