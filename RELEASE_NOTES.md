@@ -115,6 +115,12 @@ If you use RockBooks only from the command line, the
     individual non-report files (e.g. `rock_books/documents/journal`) can be
     required, but anything that loads `prawn`, including `require 'rock_books'`
     itself, fails with a version conflict.
+* **Runtime dependency versions:** the minimums are raised to the current
+  releases: `amazing_print` `~> 3.0` (was `>= 1.4.0, < 2`), `kramdown`
+  `~> 2.6`, `matrix` `~> 0.4.3`, `ostruct` `~> 0.6, >= 0.6.3`, `prawn`
+  `~> 2.5`, `pry` `~> 0.16`, and `tty-progressbar` `~> 0.18, >= 0.18.3`.
+  * With `amazing_print` 3, the metadata comment at the top of each HTML report
+    writes its keys as `RBCreator: "..."` instead of `:RBCreator => "..."`.
 
 #### Breaking Changes: Input Files
 

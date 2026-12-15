@@ -255,7 +255,7 @@ module RockBooks
 
 
     private def html_metadata_comment(doc_short_name)
-      "\n" + report_metadata(doc_short_name).ai(plain: true) + "\n"
+      "\n" + report_metadata(doc_short_name).ai(colors: :none) + "\n"
     end
 
 

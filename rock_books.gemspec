@@ -47,14 +47,14 @@ Gem::Specification.new do |spec|
   spec.executables   = spec.files.grep(%r{^exe/}) { |f| File.basename(f) }
   spec.require_paths = ['lib']
 
-  spec.add_dependency 'amazing_print', '>= 1.4.0', '< 2'
+  spec.add_dependency 'amazing_print', '~> 3.0'
   spec.add_dependency 'bigdecimal', '~> 3.1'
-  spec.add_dependency 'kramdown', '~> 2.4'
+  spec.add_dependency 'kramdown', '~> 2.6'
   spec.add_dependency 'kramdown-parser-gfm', '~> 1.1'
-  spec.add_dependency 'matrix', '>= 0.4.0', '< 1'
-  spec.add_dependency 'ostruct', '>= 0.6'
-  spec.add_dependency 'prawn', '>= 2.4.0', '< 3'
-  spec.add_dependency 'pry', '>= 0.14.2', '< 2'
-  spec.add_dependency 'tty-progressbar', '>= 0.18.2', '< 2'
+  spec.add_dependency 'matrix', '~> 0.4.3'
+  spec.add_dependency 'ostruct', '~> 0.6', '>= 0.6.3'
+  spec.add_dependency 'prawn', '~> 2.5'
+  spec.add_dependency 'pry', '~> 0.16'
+  spec.add_dependency 'tty-progressbar', '~> 0.18', '>= 0.18.3'
   spec.metadata['rubygems_mfa_required'] = 'true'
 end
