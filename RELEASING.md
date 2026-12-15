@@ -20,8 +20,8 @@ access to start new runs.
   release with breaking changes increases the minor version. To release a
   different version, change the heading.
 - [ ] Optionally, have an AI agent follow
-  [prompts/release-review-prompt.md](prompts/release-review-prompt.md) to report
-  what is left to do.
+  [dev/prompts/release-review-prompt.md](dev/prompts/release-review-prompt.md)
+  to report what is left to do.
 
 ## 2. Set the version
 

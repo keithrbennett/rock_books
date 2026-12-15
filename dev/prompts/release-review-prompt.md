@@ -11,7 +11,7 @@ which CI runs.
 
 ## Steps
 
-1. Read [RELEASING.md](../RELEASING.md), the canonical checklist.
+1. Read [RELEASING.md](../../RELEASING.md), the canonical checklist.
 2. Determine the state: the latest commit, `git status`, the version in
    `lib/rock_books/version.rb`, the top headings in `RELEASE_NOTES.md`, and the
    previous release's tag (`git tag --sort=-v:refname`). The version has been
