@@ -28,20 +28,19 @@ access to start new runs.
 ```bash
 VERSION=0.14.0   # the new version; later commands use it
 bundle exec rake "release:bump[$VERSION]"
-bin/regenerate-sample-reports
 git --no-pager diff
 ```
 
-`release:bump` sets the version in `lib/rock_books/version.rb`, and changes the
-release notes' `(Unreleased)` heading to `### vX.Y.Z (YYYY-MM-DD)`. It changes
-nothing if the version is malformed, older than the current one, already
-released, or not the unreleased heading's.
+`release:bump` sets the version in `lib/rock_books/version.rb`, changes the
+release notes' `(Unreleased)` heading to `### vX.Y.Z (YYYY-MM-DD)`, and runs
+`bin/regenerate-sample-reports` in a subprocess so the sample reports get the
+new version. It changes nothing if the version is malformed, older than the
+current one, already released, or not the unreleased heading's.
 
 For a prerelease, such as `0.14.0.pre.1`, it leaves `### v0.14.0 (Unreleased)`
 in place and adds the prerelease's heading below it. Before the final release,
 move the prereleases' notes up under `### v0.14.0 (Unreleased)`.
 
-The sample reports are regenerated because they include the version.
 `bin/regenerate-sample-reports` also says if the sample index page changed in
 any other way, so that the screenshot of it in `README.md` and `REPORTS.md` is
 out of date. Then run `bundle exec rake docs:screenshot` (see

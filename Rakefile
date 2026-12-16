@@ -39,7 +39,7 @@ task test: %i[rubocop spec]
 task default: :spec
 
 namespace :release do
-  desc 'Set the version and finalize the unreleased heading in RELEASE_NOTES.md'
+  desc 'Set the version, finalize RELEASE_NOTES.md, and regenerate the sample reports'
   task :bump, [:version] do |_task, args|
     RockBooks::Release::ReleaseBump.new(args[:version]).call
   end
