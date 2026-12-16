@@ -2,7 +2,7 @@
 
 [[go to README](README.md)]
 
-### v0.13.0 (Unreleased)
+### v0.13.0 (2026-12-16)
 
 This release makes amounts exact, corrects the balance sheet, reports all input
 errors in one run, and validates input more strictly. Some existing input files
