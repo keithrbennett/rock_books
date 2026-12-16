@@ -93,6 +93,22 @@ RSpec.describe RockBooks::Docs::SampleIndexScreenshot do
         "<!-- RBCreator: \"RockBooks vx.y.z (url)\" -->\n<h4>by RockBooks version x.y.z (url)</h4>\n"
       )
     end
+
+    it 'keeps x.y.z unchanged when the sample page already uses the placeholder' do
+      page.write(html.gsub('0.13.0', 'x.y.z'))
+      expect(screenshot.page_html).to eq(
+        "<!-- RBCreator: \"RockBooks vx.y.z (url)\" -->\n<h4>by RockBooks version x.y.z (url)</h4>\n"
+      )
+    end
+
+    it 'does not rewrite non-version words or capture trailing periods' do
+      page.write('<p>RockBooks version of reports. RockBooks versatile. RockBooks version x.y.z2. ' \
+                 "RockBooks version 0.13.0.</p>\n")
+      expect(screenshot.page_html).to eq(
+        '<p>RockBooks version of reports. RockBooks versatile. RockBooks version x.y.z2. ' \
+        "RockBooks version x.y.z.</p>\n"
+      )
+    end
   end
 
   describe '#current?' do

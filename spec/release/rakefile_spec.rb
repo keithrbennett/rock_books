@@ -13,7 +13,7 @@ RSpec.describe 'Rakefile' do
 
   it 'defines the release tasks' do
     expect(tasks).to include('build', 'install', 'ci', 'release:bump', 'release:check', 'release:smoke_test',
-      'docs:screenshot', 'security', 'security:bundler_audit', 'security:ruby_audit')
+      'release:start_next', 'docs:screenshot', 'security', 'security:bundler_audit', 'security:ruby_audit')
   end
 
   it "does not define Bundler's release task, which publishes without the checks" do

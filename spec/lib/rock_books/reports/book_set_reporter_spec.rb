@@ -116,6 +116,28 @@ RSpec.describe RockBooks::BookSetReporter do
     context = described_class.new(RockBooks::BookSetLoader.load(run_options)).context
     expect(context.report_time).to be_within(5).of(Time.now)
     expect(context.report_time).to equal(context.report_time)
+    expect(context.version).to eq(RockBooks::VERSION)
+  end
+
+  it 'uses a custom version in text, HTML, and PDF reports when version: is passed' do
+    Dir.mktmpdir do |output_dir|
+      book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
+      reporter = described_class.new(book_set, report_time: Time.utc(2019, 1, 1), version: 'x.y.z')
+      expect(reporter.context.version).to eq('x.y.z')
+      suppress_output { reporter.generate }
+
+      balance_sheet_txt = File.read(File.join(output_dir, 'txt', 'balance_sheet.txt'))
+      expect(balance_sheet_txt).to include('by RockBooks version x.y.z')
+      expect(balance_sheet_txt).not_to include(RockBooks::VERSION)
+
+      index_html = File.read(File.join(output_dir, 'html', 'index.html'))
+      expect(index_html).to include('RockBooks vx.y.z', 'by RockBooks version x.y.z')
+      expect(index_html).not_to include(RockBooks::VERSION)
+
+      balance_sheet_pdf = File.binread(File.join(output_dir, 'pdf', 'balance_sheet.pdf'))
+      expected_creator = "RockBooks vx.y.z (#{RockBooks::PROJECT_URL})".encode('UTF-16BE').unpack1('H*')
+      expect(balance_sheet_pdf).to match(%r{/RBCreator <feff#{expected_creator}>}i)
+    end
   end
 
   it 'formats split journal entries with descriptions in JournalReport' do

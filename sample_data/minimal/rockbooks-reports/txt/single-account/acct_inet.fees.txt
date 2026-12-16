@@ -5,7 +5,7 @@ Transactions for Account inet.fees -- Internet Service, Domain, and Hosting Fees
                             2018-01-01 to 2018-12-31
 
                       Generated at 2019-01-01 00:00:00 UTC
-                          by RockBooks version 0.13.0
+                           by RockBooks version x.y.z
 --------------------------------------------------------------------------------
 
 

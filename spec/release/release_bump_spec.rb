@@ -9,19 +9,11 @@ RSpec.describe RockBooks::Release::ReleaseBump do
   let(:version_file) { root.join('lib/rock_books/version.rb') }
   let(:notes_file) { root.join('RELEASE_NOTES.md') }
   let(:files) { [version_file, notes_file] }
-  let(:regenerate_commands) { [] }
-  let(:regenerate_output) { "Regenerated sample reports\n" }
-  let(:regenerate_success) { true }
 
   before do
     version_file.dirname.mkpath
     version_file.write("module RockBooks\n  VERSION = '0.13.0'\nend\n")
     notes_file.write("# Release Notes\n\n### v0.14.0 (Unreleased)\n\n* Café\n\n### v0.13.0\n\n* Old\n")
-    allow(Open3).to receive(:capture3) do |*cmd|
-      regenerate_commands << cmd
-      status = instance_double(Process::Status, success?: regenerate_success)
-      [regenerate_output, regenerate_success ? '' : 'regeneration failed', status]
-    end
   end
 
   after { root.rmtree }
@@ -38,29 +30,17 @@ RSpec.describe RockBooks::Release::ReleaseBump do
     result, _out, err = bump(version)
     expect(result).to be_a(SystemExit)
     expect(files.map(&:binread)).to eq(before)
-    expect(regenerate_commands).to be_empty
     err
   end
 
-  it 'updates the version, finalizes the release notes, and regenerates the sample reports' do
+  it 'updates the version and the release notes heading' do
     _result, out, err = bump('0.14.0')
 
     expect(version_file.read).to eq("module RockBooks\n  VERSION = '0.14.0'\nend\n")
     expect(notes_file.read(encoding: 'UTF-8'))
       .to eq("# Release Notes\n\n### v0.14.0 (2026-12-13)\n\n* Café\n\n### v0.13.0\n\n* Old\n")
-    expect(regenerate_commands).to eq([[RbConfig.ruby, root.join('bin/regenerate-sample-reports').to_s]])
-    expect(out).to include('Regenerated sample reports', "git commit -m 'Release version 0.14.0'")
+    expect(out).to include("git commit -m 'Release version 0.14.0'")
     expect(err).to be_empty
-  end
-
-  context 'when regenerating the sample reports fails' do
-    let(:regenerate_success) { false }
-
-    it 'aborts with the error' do
-      result, _out, err = bump('0.14.0')
-      expect(result).to be_a(SystemExit)
-      expect(err).to include('regeneration failed')
-    end
   end
 
   it 'accepts the current VERSION, as when it was already increased' do

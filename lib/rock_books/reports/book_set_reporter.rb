@@ -41,10 +41,10 @@ module RockBooks
       'JetBrainsMono-Medium.ttf'))
 
 
-    def initialize(book_set, report_time: Time.now)
+    def initialize(book_set, report_time: Time.now, version: VERSION)
       @book_set = book_set
       @output_dir = run_options.output_dir
-      @context = ReportContext.new(book_set, report_time: report_time)
+      @context = ReportContext.new(book_set, report_time: report_time, version: version)
     end
 
     # progress_bar is nil until generate is first called.
@@ -235,7 +235,7 @@ module RockBooks
 
     private def report_metadata(doc_short_name)
       {
-        RBCreator:      "RockBooks v#{VERSION} (#{PROJECT_URL})",
+        RBCreator:      "RockBooks v#{context.version} (#{PROJECT_URL})",
         RBEntity:       context.entity,
         RBCreated:      context.report_time.to_s,
         RBDocumentCode: doc_short_name.to_s,

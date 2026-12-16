@@ -2,6 +2,12 @@
 
 [[go to README](README.md)]
 
+### v0.13.1 (Unreleased)
+
+* `ReportContext.new` and `BookSetReporter.new` accept an optional `version:`
+  keyword argument (defaulting to `RockBooks::VERSION`), and `ReportContext`
+  exposes `version`.
+
 ### v0.13.0 (2026-12-16)
 
 This release makes amounts exact, corrects the balance sheet, reports all input

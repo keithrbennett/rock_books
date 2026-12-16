@@ -31,19 +31,20 @@ bundle exec rake "release:bump[$VERSION]"
 git --no-pager diff
 ```
 
-`release:bump` sets the version in `lib/rock_books/version.rb`, changes the
-release notes' `(Unreleased)` heading to `### vX.Y.Z (YYYY-MM-DD)`, and runs
-`bin/regenerate-sample-reports` in a subprocess so the sample reports get the
-new version. It changes nothing if the version is malformed, older than the
-current one, already released, or not the unreleased heading's.
+`release:bump` sets the version in `lib/rock_books/version.rb` and changes the
+release notes' `(Unreleased)` heading to `### vX.Y.Z (YYYY-MM-DD)`. It changes
+nothing if the version is malformed, older than the current one, already
+released, or not the unreleased heading's.
 
 For a prerelease, such as `0.14.0.pre.1`, it leaves `### v0.14.0 (Unreleased)`
 in place and adds the prerelease's heading below it. Before the final release,
 move the prereleases' notes up under `### v0.14.0 (Unreleased)`.
 
-`bin/regenerate-sample-reports` also says if the sample index page changed in
-any other way, so that the screenshot of it in `README.md` and `REPORTS.md` is
-out of date. Then run `bundle exec rake docs:screenshot` (see
+The tracked sample reports use the placeholder version `x.y.z`, so they do not
+need to be regenerated for a version bump alone. If report output changed
+during development, run `bin/regenerate-sample-reports`; it also says if the
+sample index page changed so that the screenshot in `README.md` and
+`REPORTS.md` is out of date. Then run `bundle exec rake docs:screenshot` (see
 [Related Tasks](#related-tasks)) and look at the new image.
 
 ## 3. Commit and push
@@ -73,7 +74,7 @@ It checks that:
   if there are also unreleased notes)
 - the README's help text matches the output of `rock_books --help`, except for
   the version, which is `x.y.z` in the README
-- the sample reports show the version
+- the sample reports show the `x.y.z` placeholder version
 - the screenshot of the sample index page is of the current page, apart from
   the version
 - the tag does not exist yet
@@ -128,12 +129,22 @@ gem push "pkg/release/rock_books-$VERSION.gem"
 
 ## 7. Start the next version
 
-With the first change after the release, add a heading for the next version at
-the top of `RELEASE_NOTES.md`:
+Right after publishing a final (non-prerelease) version, bump `VERSION` to the
+next patch prerelease (for example, `0.14.0` → `0.14.1.pre`) and add an
+`(Unreleased)` heading to `RELEASE_NOTES.md`, so local development builds are
+distinct from the released gem:
 
-```markdown
-### v0.15.0 (Unreleased)
+```bash
+bundle exec rake release:start_next
+git --no-pager diff
+git add -u
+git commit -m "Start development on 0.14.1.pre"
+git push origin main
 ```
+
+If the next release turns out to be a minor (or major) version instead of a
+patch, simply change the `(Unreleased)` heading in `RELEASE_NOTES.md` before
+running `release:bump`.
 
 ## If a Release Is Broken
 

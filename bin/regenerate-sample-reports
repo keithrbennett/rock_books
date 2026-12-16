@@ -3,10 +3,11 @@
 
 # Deletes and regenerates the tracked sample reports in sample_data/minimal/rockbooks-reports.
 #
-# Every report records the time it was generated. This script always records the same fixed time,
-# so regenerating changes only the reports whose content really changed, on any machine.
-# It calls the reporter directly because the fixed time is deliberately not a user option:
-# in normal use, reports always show when they were really generated.
+# Every report records the time it was generated and the RockBooks version. This script always
+# records a fixed time and the placeholder version 'x.y.z', so regenerating changes only the
+# reports whose content really changed, on any machine and across releases.
+# It calls the reporter directly because these overrides are deliberately not user options:
+# in normal use, reports always show when they were really generated and the real version.
 
 root_dir = File.expand_path('..', __dir__)
 ENV['BUNDLE_GEMFILE'] ||= File.join(root_dir, 'Gemfile')
@@ -20,6 +21,7 @@ require_relative '../scripts/docs/sample_index_screenshot'
 # Just after the end of the sample books' 2018 accounting period.
 # The specs use the same time (search for 'Time.utc(2019, 1, 1)'); change them together.
 SAMPLE_REPORT_TIME = Time.utc(2019, 1, 1)
+SAMPLE_REPORT_VERSION = 'x.y.z'
 
 sample_dir = File.join(root_dir, 'sample_data', 'minimal')
 
@@ -36,7 +38,11 @@ Dir.chdir(sample_dir) do
     do_receipts:       true
   )
   book_set = RockBooks::BookSetLoader.load(run_options)
-  RockBooks::BookSetReporter.new(book_set, report_time: SAMPLE_REPORT_TIME).generate
+  RockBooks::BookSetReporter.new(
+    book_set,
+    report_time: SAMPLE_REPORT_TIME,
+    version:     SAMPLE_REPORT_VERSION
+  ).generate
 end
 
 puts "Regenerated #{File.join(sample_dir, RockBooks::DEFAULT_OUTPUT_DIR.delete_prefix('./'))}"

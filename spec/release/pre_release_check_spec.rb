@@ -41,8 +41,8 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
     write('lib/rock_books/version.rb', "VERSION = '0.14.0'\n")
     write('RELEASE_NOTES.md', "### v0.14.0 (2026-12-13)\n\n* A change\n\n### v0.13.0\n\n* Old\n")
     write('README.md', readme)
-    write(sample_report, "by RockBooks version 0.14.0\n")
-    write(sample_pdf, pdf_metadata('0.14.0'))
+    write(sample_report, "by RockBooks version x.y.z\n")
+    write(sample_pdf, pdf_metadata('x.y.z'))
     write_index_page_and_screenshot
     commit_and_push
     fake_external_commands
@@ -63,13 +63,11 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
     repo.join(path).write(content)
   end
 
-  # Writes the sample index page, and an image and digest that are current for it. The image was
-  # taken for an earlier version: a new version alone does not need a new screenshot.
+  # Writes the sample index page, and an image and digest that are current for it.
   def write_index_page_and_screenshot
-    write(screenshot::PAGE, "<p>by RockBooks version 0.13.0</p>\n")
+    write(screenshot::PAGE, "<p>by RockBooks version x.y.z</p>\n")
     write(screenshot::IMAGE, "#{screenshot::PNG_SIGNATURE}image#{screenshot::PNG_END}")
     write(screenshot::DIGEST_FILE, "#{screenshot.new(root: repo).page_digest}\n")
-    write(screenshot::PAGE, "<p>by RockBooks version 0.14.0</p>\n")
   end
 
   # As Prawn writes it.
@@ -187,16 +185,16 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
       end
     end
 
-    it 'must show the version in the sample reports' do
-      write(sample_report, "by RockBooks version 0.13.0\n")
+    it 'must show the placeholder version in the sample reports' do
+      write(sample_report, "by RockBooks version 0.14.0\n")
       commit_and_push
       expect(failed_check).to include('bin/regenerate-sample-reports')
     end
 
-    it 'must show the version in the PDF sample reports' do
-      write(sample_pdf, pdf_metadata('0.13.0'))
+    it 'must show the placeholder version in the PDF sample reports' do
+      write(sample_pdf, pdf_metadata('0.14.0'))
       commit_and_push
-      expect(failed_check).to include("1 sample report(s) do not show version 0.14.0, such as #{sample_pdf}")
+      expect(failed_check).to include("1 sample report(s) do not show version x.y.z, such as #{sample_pdf}")
     end
 
     it 'must have readable PDF metadata in the sample reports' do
@@ -212,7 +210,7 @@ RSpec.describe RockBooks::Release::PreReleaseCheck do
     end
 
     it 'must have a screenshot of the current sample index page' do
-      write(screenshot::PAGE, "<p>by RockBooks version 0.14.0</p>\n<p>A new button</p>\n")
+      write(screenshot::PAGE, "<p>by RockBooks version x.y.z</p>\n<p>A new button</p>\n")
       commit_and_push
       expect(failed_check).to include("#{screenshot::IMAGE} is not of the current sample index page",
         'rake docs:screenshot')

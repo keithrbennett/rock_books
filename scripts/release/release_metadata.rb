@@ -107,6 +107,11 @@ module RockBooks
           end
         end
 
+        # The character index of the finalized, dated heading for the version, or nil if absent.
+        def release_heading_index(notes, version)
+          mask_code_and_comments(notes).index(release_heading_pattern(version))
+        end
+
         private def release_heading_pattern(version)
           /^### v#{Regexp.escape(version)}#{RELEASE_DATE}#{HEADING_TAIL}/
         end

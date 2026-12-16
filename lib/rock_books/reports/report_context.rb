@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
 require 'forwardable'
+require_relative '../version'
 
 module RockBooks
   class ReportContext
     extend Forwardable
 
-    attr_reader :book_set, :report_time
+    attr_reader :book_set, :report_time, :version
 
     def_delegator :book_set, :all_entries
     def_delegator :book_set, :all_entries_by_amount
@@ -14,11 +15,13 @@ module RockBooks
     def_delegator :book_set, :extra_output_line
     def_delegator :book_set, :journals
 
-    # report_time is the generation time shown in every report made with this context. It defaults to the
-    # time the context was created; the sample report regeneration script passes a fixed time instead.
-    def initialize(book_set, report_time: Time.now)
+    # report_time and version are shown in every report made with this context. They default to
+    # Time.now and RockBooks::VERSION; the sample report regeneration script passes fixed values
+    # instead so tracked sample reports do not change with every run or release.
+    def initialize(book_set, report_time: Time.now, version: VERSION)
       @book_set = book_set
       @report_time = report_time
+      @version = version
     end
 
     def page_width

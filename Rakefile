@@ -9,6 +9,7 @@ require_relative 'scripts/release/ci_status'
 require_relative 'scripts/release/pre_release_check'
 require_relative 'scripts/release/release_bump'
 require_relative 'scripts/release/release_smoke_test'
+require_relative 'scripts/release/release_start_next'
 
 gem_helper = Bundler::GemHelper.new(__dir__)
 
@@ -39,9 +40,14 @@ task test: %i[rubocop spec]
 task default: :spec
 
 namespace :release do
-  desc 'Set the version, finalize RELEASE_NOTES.md, and regenerate the sample reports'
+  desc 'Set the version and finalize the unreleased heading in RELEASE_NOTES.md'
   task :bump, [:version] do |_task, args|
     RockBooks::Release::ReleaseBump.new(args[:version]).call
+  end
+
+  desc 'Bump VERSION to the next patch .pre and add an (Unreleased) heading to RELEASE_NOTES.md'
+  task :start_next do
+    RockBooks::Release::ReleaseStartNext.new.call
   end
 
   desc 'Check that main is ready to release and build the gem (same as bin/pre-release-check); ' \

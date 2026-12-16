@@ -1,18 +1,15 @@
 # frozen_string_literal: true
 
 require 'date'
-require 'rbconfig'
 require_relative 'command_execution'
 require_relative 'release_metadata'
 
 module RockBooks
   module Release
-    # Sets the version in the code, finalizes the release notes' unreleased heading, and
-    # regenerates the sample reports. All checks come before the first file is written.
+    # Sets the version in the code, and finalizes the release notes' unreleased heading. All
+    # checks come before the first file is written.
     class ReleaseBump
       include CommandExecution
-
-      REGENERATE_SCRIPT = 'bin/regenerate-sample-reports'
 
       def initialize(version, root: ReleaseMetadata::ROOT, date: Date.today)
         @version = version.to_s
@@ -36,7 +33,6 @@ module RockBooks
         write(ReleaseMetadata::NOTES_FILE, notes)
 
         puts "Updated #{ReleaseMetadata::VERSION_FILE} and RELEASE_NOTES.md for v#{@version}."
-        regenerate_sample_reports
         warn_if_empty(notes)
         print_next_steps
       end
@@ -89,13 +85,6 @@ module RockBooks
 
         warn "WARNING: The RELEASE_NOTES.md section for v#{@version} is empty. Add notes (or combine " \
              "those of this version's prereleases) before running bin/pre-release-check."
-      end
-
-      # Runs in a subprocess so it loads the newly written RockBooks::VERSION rather than the old
-      # one that Bundler::GemHelper already loaded into the Rake process via the gemspec.
-      private def regenerate_sample_reports
-        output = run_command([RbConfig.ruby, @root.join(REGENERATE_SCRIPT).to_s])
-        puts output unless output.empty?
       end
 
       private def print_next_steps

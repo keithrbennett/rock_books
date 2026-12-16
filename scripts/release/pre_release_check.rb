@@ -16,6 +16,7 @@ module RockBooks
 
       WORKFLOWS = %w[ci.yml security.yml].freeze
       SAMPLE_REPORTS = 'sample_data/minimal/rockbooks-reports/**/*.{html,pdf,txt}'
+      SAMPLE_REPORT_VERSION = 'x.y.z'
       POLL_ATTEMPTS = 100
       POLL_INTERVAL = 3
 
@@ -51,7 +52,7 @@ module RockBooks
           puts '✓ README.md has the current help text'
 
           verify_sample_reports!
-          puts "✓ The sample reports show version #{@version}"
+          puts "✓ The sample reports show placeholder version #{SAMPLE_REPORT_VERSION}"
 
           verify_screenshot!
           puts '✓ The README screenshot is of the current sample index page'
@@ -124,11 +125,11 @@ module RockBooks
         reports = Dir.glob(SAMPLE_REPORTS)
         abort_with("No sample reports found in #{SAMPLE_REPORTS}") if reports.empty?
 
-        outdated = reports.reject { |file| report_versions(file).uniq == [@version] }
+        outdated = reports.reject { |file| report_versions(file).uniq == [SAMPLE_REPORT_VERSION] }
         return if outdated.empty?
 
-        abort_with("#{outdated.size} sample report(s) do not show version #{@version}, such as " \
-                   "#{outdated.min}. Run bin/regenerate-sample-reports, then commit and push.")
+        abort_with("#{outdated.size} sample report(s) do not show version #{SAMPLE_REPORT_VERSION}, " \
+                   "such as #{outdated.min}. Run bin/regenerate-sample-reports, then commit and push.")
       end
 
       private def verify_screenshot!
@@ -147,7 +148,7 @@ module RockBooks
           end
           text = creators.join("\n")
         end
-        text.scan(/RockBooks (?:version |v)(\d[\w.]*)/).flatten
+        text.scan(/RockBooks (?:version |v)(x\.y\.z(?!\w)|\d(?:[\w.]*\w)?)/).flatten
       end
 
       private def verify_branch!

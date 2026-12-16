@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../version'
 require_relative '../../errors/error'
 require_relative '../../types/account_type'
 require_relative '../../documents/journal_entry'
@@ -111,7 +110,7 @@ module RockBooks
     def generation_info_display_string
       now = context.report_time
       timestamp = now.utc? ? now.to_s : "#{now} (#{now.utc})"
-      center("Generated at #{timestamp}") + "\n" + center("by RockBooks version #{RockBooks::VERSION}")
+      center("Generated at #{timestamp}") + "\n" + center("by RockBooks version #{context.version}")
     end
 
     def template_presentation_context

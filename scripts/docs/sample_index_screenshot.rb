@@ -28,8 +28,9 @@ module RockBooks
       PAGE = 'sample_data/minimal/rockbooks-reports/html/index.html'
       IMAGE = 'assets/doc-images/sample-index-html.png'
       DIGEST_FILE = "#{IMAGE}.sha256".freeze
-      # As in the reports: "RockBooks version 0.13.0" on the page, "RockBooks v0.13.0" in its metadata.
-      VERSION_TEXT = /(RockBooks (?:version |v))\d[\w.]*/
+      # As in the reports: "RockBooks version x.y.z" (or a real version) on the page,
+      # "RockBooks vx.y.z" in its metadata. Normalized so any real version becomes x.y.z.
+      VERSION_TEXT = /(RockBooks (?:version |v))(?:x\.y\.z(?!\w)|\d(?:[\w.]*\w)?)/
       WIDTH = 1247
       # Taller than the page, which is then trimmed to its content and BOTTOM_MARGIN.
       WINDOW_HEIGHT = 3000

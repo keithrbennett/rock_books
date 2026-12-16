@@ -8,7 +8,7 @@
     Amounts shown are debits to specified accounts (negate for ck.hsbc.disb)
 
                       Generated at 2019-01-01 00:00:00 UTC
-                          by RockBooks version 0.13.0
+                           by RockBooks version x.y.z
 --------------------------------------------------------------------------------
 
 
