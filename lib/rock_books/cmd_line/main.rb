@@ -7,6 +7,7 @@ require 'shellwords'
 require_relative '../constants'
 require_relative '../errors/error'
 require_relative '../documents/book_set'
+require_relative '../reports/output_formats'
 require_relative 'command_line_interface'
 
 module RockBooks
@@ -61,10 +62,12 @@ module RockBooks
     def parse_command_line
       prepend_environment_options
       options = options_with_defaults
+      selected_formats = nil
+      help_requested = false
 
       OptionParser.new do |parser|
         parser.on('-h', '--help', 'Show help') do |_help_requested|
-          ARGV << 'h' # pass on the request to the command processor
+          help_requested = true
           options.suppress_command_line_validation = true
         end
 
@@ -75,6 +78,13 @@ module RockBooks
         end
         parser.on('--[no-]extra_output_line', message) do |v|
           options.extra_output_line = v
+        end
+
+        format_description = "Output formats (#{OutputFormats.names.join(', ')}, " \
+          "or '#{OutputFormats::CLEAR_KEYWORD}'), repeatable, " \
+          "default: #{OutputFormats::DEFAULT_NAMES.join(', ')}"
+        parser.on('-f', '--format FORMATS', format_description) do |v|
+          selected_formats = OutputFormats.apply_cli_value(selected_formats, v)
         end
 
         parser.on('-i', '--input_dir DIR',
@@ -104,6 +114,14 @@ module RockBooks
           options.do_receipts = v
         end
       end.parse!
+
+      finalized_formats = OutputFormats.finalize_cli_selection(selected_formats)
+      options.output_formats = finalized_formats if finalized_formats
+
+      if help_requested
+        options.interactive_mode = false
+        ARGV.replace(['h'])
+      end
 
       if options.verbose_mode
         puts 'Run Options:'

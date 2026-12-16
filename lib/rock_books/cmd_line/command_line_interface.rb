@@ -5,7 +5,9 @@ require 'ostruct'
 
 require_relative '../constants'
 require_relative '../errors/error'
+require_relative '../errors/format_error'
 require_relative '../reports/helpers/text_report_helper'
+require_relative '../reports/output_formats'
 require_relative '../helpers/book_set_loader'
 require_relative 'help_text'
 require_relative 'receipts_command'
@@ -18,7 +20,11 @@ module RockBooks
     attr_reader :interactive_mode, :run_options, :verbose_mode
 
 
-    Command = Struct.new(:min_string, :max_string, :action)
+    Command = Struct.new(:min_string, :max_string, :action, :takes_args) do
+      def initialize(min_string, max_string, action, takes_args: false)
+        super(min_string, max_string, action, takes_args)
+      end
+    end
 
 
     class BadCommandError < Error; end
@@ -42,6 +48,7 @@ module RockBooks
       @run_options = run_options
       @interactive_mode = !!run_options.interactive_mode
       @verbose_mode = run_options.verbose_mode
+      @default_format_hint_shown = false
 
       validate_run_options(run_options)
       # book_set is set with a lazy initializer
@@ -144,7 +151,15 @@ module RockBooks
     # i.e. single or double quotes, %q, %Q, etc.
     # Otherwise it will assume it's a method name and pass it to method_missing!
     def process_command_line
-      attempt_command_action(ARGV[0], *ARGV[1..]) do
+      command_name = ARGV[0]
+      args = ARGV[1..] || []
+      command = find_command(command_name)
+      if command && !command.takes_args && args.any?
+        print_help
+        raise BadCommandError, "Command '#{command_name}' takes no arguments; got #{args.inspect}."
+      end
+
+      attempt_command_action(command_name, *args) do
         print_help
         raise BadCommandError,
           %(! Unrecognized command. Command was #{ARGV.first.inspect} and options were #{ARGV[1..].inspect}.)
@@ -229,8 +244,16 @@ module RockBooks
       ).call(options.first) { all_entries }
     end
 
-    def cmd_w
-      BookSetReporter.new(book_set).generate
+    def cmd_w(*args)
+      formats = resolve_w_formats(args)
+      used_default = args.empty? && startup_formats.nil?
+      BookSetReporter.new(book_set, formats: formats).generate
+      print_default_format_hint if used_default
+      nil
+    rescue FormatError => e
+      raise unless interactive_mode
+
+      $stderr.puts e.message
       nil
     end
 
@@ -240,28 +263,31 @@ module RockBooks
 
     def commands
       @commands ||= [
-        Command.new('rec', 'receipts',          ->(*options)  { cmd_rec(options)  }),
-        Command.new('rep', 'reports',           ->(*_options) { cmd_rep           }),
-        Command.new('w',   'write_reports',     ->(*_options) { cmd_w             }),
-        Command.new('c',   'chart_of_accounts', ->(*_options) { cmd_c             }),
-        Command.new('jo',  'journals',          ->(*_options) { cmd_j             }),
-        Command.new('che', 'check',             ->(*_options) { cmd_check         }),
-        Command.new('h',   'help',              ->(*_options) { cmd_h             }),
+        Command.new('rec',  'receipts',          ->(*options)  { cmd_rec(options)  }, takes_args: true),
+        Command.new('rep',  'reports',           ->(*_options) { cmd_rep           }),
+        Command.new('w',    'write_reports',     ->(*options)  { cmd_w(*options)   }),
+        Command.new('c',    'chart_of_accounts', ->(*_options) { cmd_c             }),
+        Command.new('jo',   'journals',          ->(*_options) { cmd_j             }),
+        Command.new('che',  'check',             ->(*_options) { cmd_check         }),
+        Command.new('h',    'help',              ->(*_options) { cmd_h             }),
         Command.new('proj', 'project_page',      ->(*_options) { cmd_proj          }),
-        Command.new('q',   'quit',              ->(*_options) { cmd_x             }),
-        Command.new('rel', 'reload_data',       ->(*_options) { cmd_rel           }),
-        Command.new('x',   'xit',               ->(*_options) { cmd_x             }),
+        Command.new('q',    'quit',              ->(*_options) { cmd_x             }),
+        Command.new('rel',  'reload_data',       ->(*_options) { cmd_rel           }),
+        Command.new('x',    'xit',               ->(*_options) { cmd_x             }),
       ]
     end
 
-    def find_command_action(command_string)
+    def find_command(command_string)
       return nil if command_string.nil?
 
-      result = commands.detect do |cmd|
+      commands.detect do |cmd|
         cmd.max_string.start_with?(command_string) &&
           command_string.length >= cmd.min_string.length # e.g. 'c' by itself should not work
       end
-      result&.action
+    end
+
+    def find_command_action(command_string)
+      find_command(command_string)&.action
     end
 
     # If a post-processor has been configured (e.g. YAML or JSON), use it.
@@ -293,6 +319,27 @@ module RockBooks
       separator_line = "! #{'-' * 75} !\n"
       puts "#{separator_line}#{e}\n#{separator_line}"
       exit(-1)
+    end
+
+    private def startup_formats
+      run_options.respond_to?(:output_formats) ? run_options.output_formats : nil
+    end
+
+    private def resolve_w_formats(args)
+      return startup_formats if args.empty?
+
+      raw = args.size == 1 ? args.first : args
+      OutputFormats.parse_replacement(raw)
+    end
+
+    private def print_default_format_hint
+      return if interactive_mode && @default_format_hint_shown
+
+      hint = OutputFormats.default_hint(mode: interactive_mode ? :shell : :cli)
+      return unless hint
+
+      $stderr.puts hint
+      @default_format_hint_shown = true
     end
   end
 end

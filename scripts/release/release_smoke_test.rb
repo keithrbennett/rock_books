@@ -23,7 +23,9 @@ module RockBooks
       include CommandExecution
 
       PACKAGED_DOCS = %w[LICENSE.txt MANUAL.md README.md RELEASE_NOTES.md REPORTS.md].freeze
-      EXPECTED_REPORTS = %w[html/index.html html/balance_sheet.html pdf/balance_sheet.pdf
+      DEFAULT_REPORTS = %w[html/index.html html/balance_sheet.html].freeze
+      UNEXPECTED_DEFAULT_DIRS = %w[pdf txt].freeze
+      ALL_REPORTS = %w[html/index.html html/balance_sheet.html pdf/balance_sheet.pdf
         txt/balance_sheet.txt].freeze
 
       # gem_file defaults to the one that bin/pre-release-check builds.
@@ -117,12 +119,14 @@ module RockBooks
       # Each check returns nil on success, or a failure message.
       private def checks(version)
         {
-          'the documentation is packaged'            => -> { check_docs },
-          'rock_books --help shows the version'      => -> { check_help(version) },
-          'mkdown2pdf --version shows the version'   => -> { check_mkdown2pdf_version(version) },
-          'rock_books check accepts the sample data' => -> { check_output('', *sample_command('check')) },
-          'rock_books write_reports writes reports'  => -> { check_write_reports },
-          'mkdown2pdf renders the manual'            => -> { check_mkdown2pdf },
+          'the documentation is packaged'                               => -> { check_docs },
+          'rock_books --help shows the version'                         => -> { check_help(version) },
+          'mkdown2pdf --version shows the version'                      =>
+            -> { check_mkdown2pdf_version(version) },
+          'rock_books check accepts the sample data'                    => -> { check_sample_data },
+          'rock_books write_reports writes HTML by default'             => -> { check_write_reports_default },
+          'rock_books -f html,pdf,txt write_reports writes all formats' => -> { check_write_reports_all },
+          'mkdown2pdf renders the manual'                               => -> { check_mkdown2pdf },
         }
       end
 
@@ -143,8 +147,21 @@ module RockBooks
         "expected #{expected.inspect} in:\n#{out}" unless ok && out.include?(expected)
       end
 
-      private def check_write_reports
-        check_output('', *sample_command('write_reports')) || missing_files(reports_dir, EXPECTED_REPORTS)
+      private def check_sample_data
+        check_output('', *sample_command('check'))
+      end
+
+      private def check_write_reports_default
+        dir = reports_dir('reports-default')
+        check_output('', *sample_command('write_reports', output_dir: dir)) ||
+          missing_files(dir, DEFAULT_REPORTS) ||
+          unexpected_paths(dir, UNEXPECTED_DEFAULT_DIRS)
+      end
+
+      private def check_write_reports_all
+        dir = reports_dir('reports-all')
+        cmd = sample_command('write_reports', extra_args: %w[-f html,pdf,txt], output_dir: dir)
+        check_output('', *cmd) || missing_files(dir, ALL_REPORTS)
       end
 
       private def check_mkdown2pdf
@@ -154,18 +171,23 @@ module RockBooks
           missing_files(output_dir, %w[MANUAL.html MANUAL.pdf])
       end
 
-      private def reports_dir = File.join(@gem_home, 'reports')
+      private def reports_dir(name = 'reports') = File.join(@gem_home, name)
 
       # Uses the sample data that the gem ships.
-      private def sample_command(command)
+      private def sample_command(command, extra_args: [], output_dir: reports_dir)
         sample_dir = File.join(@installed_gem, 'sample_data/minimal')
         ['rock_books', '-i', File.join(sample_dir, 'rockbooks-inputs'),
-          '-r', File.join(sample_dir, 'receipts'), '-o', reports_dir, command]
+          '-r', File.join(sample_dir, 'receipts'), '-o', output_dir, *extra_args, command]
       end
 
       private def missing_files(dir, files)
         missing = files.reject { |file| File.size?(File.join(dir, file)) }
         "missing or empty: #{missing.join(', ')}" if missing.any?
+      end
+
+      private def unexpected_paths(dir, paths)
+        present = paths.select { |path| File.exist?(File.join(dir, path)) }
+        "unexpectedly created: #{present.join(', ')}" if present.any?
       end
 
       private def report(name, failure)

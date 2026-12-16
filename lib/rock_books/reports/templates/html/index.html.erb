@@ -211,14 +211,17 @@
       </details>
     <% end %>
 
-    <%= collapsible_section_start.('Reports in PDF and Text Formats', 'other-formats') %>
+<% unless other_formats.empty? -%>
+    <%= collapsible_section_start.(other_formats_heading, 'other-formats') %>
       <div class="panel this_page_style">
         <ul>
-          <li><a href="../pdf" class="this_page_style">PDF Format</a></li>
-          <li><a href="../txt" class="this_page_style">Text Format</a></li>
+<% other_formats.each do |fmt| -%>
+          <li><a href="<%= ERB::Util.html_escape(fmt[:href]) %>" class="this_page_style"><%= ERB::Util.html_escape(fmt[:label]) %></a></li>
+<% end -%>
         </ul>
       </div>
     </details>
+<% end -%>
 
 
     <br /><br />

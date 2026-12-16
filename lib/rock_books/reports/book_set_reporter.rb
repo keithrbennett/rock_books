@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require 'amazing_print'
 require 'fileutils'
+require 'forwardable'
 require_relative '../constants'
 require_relative '../errors/error'
 require_relative '../version'
@@ -9,27 +9,29 @@ require_relative '../version'
 require_relative 'balance_sheet'
 require_relative 'chart_of_accounts_report'
 require_relative 'data/bs_is_data'
+require_relative 'data/journal_data'
+require_relative 'data/multidoc_txn_by_account_data'
+require_relative 'data/multidoc_txn_report_data'
 require_relative 'data/receipts_report_data'
+require_relative 'data/tx_one_account_data'
 require_relative 'income_statement'
-require_relative 'index_html_page'
-require_relative 'multidoc_txn_report'
-require_relative 'receipts_report'
-require_relative 'report_context'
 require_relative 'journal_report'
 require_relative 'multidoc_txn_by_account_report'
+require_relative 'multidoc_txn_report'
+require_relative 'output_formats'
+require_relative 'receipts_report'
+require_relative 'report_context'
+require_relative 'report_document'
+require_relative 'report_run'
 require_relative 'tx_one_account'
-require_relative 'helpers/erb_helper'
-require_relative 'helpers/text_report_helper'
-require_relative 'helpers/receipts_hyperlink_converter'
 
-require 'prawn'
 require 'tty-progressbar'
 
 module RockBooks
   class BookSetReporter
     extend Forwardable
 
-    attr_reader :book_set, :context, :output_dir, :progress_bar
+    attr_reader :book_set, :context, :formats, :output_dir, :progress_bar
 
     def_delegator :book_set, :all_entries
     def_delegator :book_set, :journals
@@ -37,31 +39,28 @@ module RockBooks
     def_delegator :book_set, :run_options
     def_delegator :book_set, :receipts_enabled?
 
-    FONT_FILESPEC = File.absolute_path(File.join(File.dirname(__FILE__), '..', '..', '..', 'assets', 'fonts',
-      'JetBrainsMono-Medium.ttf'))
-
-
-    def initialize(book_set, report_time: Time.now, version: VERSION)
+    def initialize(book_set, report_time: Time.now, version: VERSION, formats: nil)
       @book_set = book_set
       @output_dir = run_options.output_dir
       @context = ReportContext.new(book_set, report_time: report_time, version: version)
+      @formats = (formats.nil? ? OutputFormats.resolve_default : OutputFormats.resolve(formats)).freeze
+    end
+
+    def format_names
+      formats.map(&:name)
     end
 
     # progress_bar is nil until generate is first called.
     def generate
+      run = ReportRun.new(book_set: book_set, context: context, output_dir: output_dir, formats: formats)
       # A new bar for each run, so that generate can be called again after a failure
       # (a stopped bar draws nothing more).
-      @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: report_count + 2)
+      @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: total_steps)
       begin
         create_directories
-        create_index_html
-
-        do_statements
-        do_chart_of_accounts_report
-        do_journals
-        do_transaction_reports
-        do_single_account_reports
-        do_receipts_report if receipts_enabled?
+        run_before_reports(run)
+        generate_per_report_files(run) if per_report_formats.any?
+        run_after_reports(run)
         progress_bar.advance(caption: 'Finished generating reports.')
         progress_bar.finish
       ensure
@@ -114,74 +113,106 @@ module RockBooks
 
     # All methods after this point are private.
 
-    private def do_statements
-      bs_is_data = BsIsData.new(context)
-
-      bal_sheet_text_report = BalanceSheet.new(data: bs_is_data.bal_sheet_data, context: context).generate
-      write_report(:balance_sheet, bal_sheet_text_report)
-
-      inc_stat_text_report = IncomeStatement.new(data: bs_is_data.inc_stat_data, context: context).generate
-      write_report(:income_statement, inc_stat_text_report)
+    private def per_report_formats
+      @per_report_formats ||= formats.select(&:per_report?)
     end
 
+    private def total_steps
+      before_steps = formats.count(&:writes_before_reports?)
+      report_steps = per_report_formats.any? ? report_count : 0
+      after_steps = formats.count(&:writes_after_reports?)
+      before_steps + report_steps + after_steps + 1
+    end
+
+    private def run_before_reports(run)
+      formats.select(&:writes_before_reports?).each do |fmt|
+        progress_bar.advance(caption: fmt.before_reports_caption)
+        write_output_file(fmt.render_before_reports(run))
+      end
+    end
+
+    private def run_after_reports(run)
+      formats.select(&:writes_after_reports?).each do |fmt|
+        progress_bar.advance(caption: fmt.after_reports_caption)
+        write_output_file(fmt.render_after_reports(run))
+      end
+    end
+
+    private def generate_per_report_files(run)
+      do_statements(run)
+      do_chart_of_accounts_report(run)
+      do_journals(run)
+      do_transaction_reports(run)
+      do_single_account_reports(run)
+      do_receipts_report(run) if receipts_enabled?
+    end
+
+    private def build_document(run, short_name, data, report_class, single_account: false)
+      ReportDocument.new(
+        short_name:     short_name,
+        data:           data,
+        metadata:       run.report_metadata(short_name),
+        single_account: single_account
+      ) { report_class.new(data: data, context: context).generate }
+    end
+
+    private def do_statements(run)
+      bs_is_data = run.bs_is_data
+
+      bal_sheet = build_document(run, :balance_sheet, bs_is_data.bal_sheet_data, BalanceSheet)
+      write_report(bal_sheet, run)
+
+      inc_stat = build_document(run, :income_statement, bs_is_data.inc_stat_data, IncomeStatement)
+      write_report(inc_stat, run)
+    end
 
     private def chart_of_accounts_data
       { title: chart_of_accounts.title, accounts: chart_of_accounts.accounts }
     end
 
-
-    private def do_chart_of_accounts_report
-      text_report = ChartOfAccountsReport.new(data: chart_of_accounts_data, context: context).generate
-      write_report(:chart_of_accounts, text_report)
+    private def do_chart_of_accounts_report(run)
+      report = build_document(run, :chart_of_accounts, chart_of_accounts_data, ChartOfAccountsReport)
+      write_report(report, run)
     end
 
-
-    private def do_journals
+    private def do_journals(run)
       journals.each do |journal|
         report_data = JournalData.new(journal: journal, context: context).fetch
-        text_report = JournalReport.new(data: report_data, context: context).generate
-        write_report(journal.short_name, text_report)
+        report = build_document(run, journal.short_name, report_data, JournalReport)
+        write_report(report, run)
       end
     end
 
-
-    private def do_transaction_reports
+    private def do_transaction_reports(run)
       do_date_or_amount_report = ->(sort_field, short_name) do
         data = MultidocTxnReportData.new(context: context, sort_by: sort_field).fetch
-        text_report = MultidocTransactionReport.new(data: data, context: context).generate
-        write_report(short_name, text_report)
-      end
-
-      do_acct_report = -> do
-        data = MultidocTxnByAccountData.new(context).fetch
-        text_report = MultidocTransactionByAccountReport.new(data: data, context: context).generate
-        write_report(:all_txns_by_acct, text_report)
+        report = build_document(run, short_name, data, MultidocTransactionReport)
+        write_report(report, run)
       end
 
       do_date_or_amount_report.(:date,   :all_txns_by_date)
       do_date_or_amount_report.(:amount, :all_txns_by_amount)
-      do_acct_report.()
+
+      by_acct_data = MultidocTxnByAccountData.new(context).fetch
+      by_acct_report = build_document(
+        run, :all_txns_by_acct, by_acct_data, MultidocTransactionByAccountReport
+      )
+      write_report(by_acct_report, run)
     end
 
-
-    private def do_single_account_reports
+    private def do_single_account_reports(run)
       chart_of_accounts.accounts.each do |account|
         short_name = ('acct_' + account.code).to_sym
         data = TxOneAccountData.new(context: context, account_code: account.code).fetch
-        text_report = TxOneAccount.new(data: data, context: context).generate
-        write_report(short_name, text_report, single_account: true)
+        report = build_document(run, short_name, data, TxOneAccount, single_account: true)
+        write_report(report, run)
       end
     end
 
-
-    private def do_receipts_report
-      data = ReceiptsReportData.new(
-        all_entries: book_set.all_entries, receipt_dir: run_options.receipt_dir
-      ).fetch
-      text_report = ReceiptsReport.new(data: data, context: context).generate
-      write_report(:receipts, text_report)
+    private def do_receipts_report(run)
+      report = build_document(run, :receipts, run.receipts_data, ReceiptsReport)
+      write_report(report, run)
     end
-
 
     # The output directory is created here, when reports are about to be written,
     # rather than during option validation, so that read-only commands
@@ -199,8 +230,9 @@ module RockBooks
           '(it is a file, or a symlink to something other than a directory).'
       end
 
-      %w[txt pdf html].each do |format|
-        FileUtils.mkdir_p(File.join(output_dir, format, SINGLE_ACCT_SUBDIR))
+      FileUtils.mkdir_p(output_dir)
+      per_report_formats.each do |fmt|
+        FileUtils.mkdir_p(File.join(output_dir, fmt.subdir, SINGLE_ACCT_SUBDIR))
       end
     rescue SystemCallError, ArgumentError, TypeError => e
       # mkdir_p may fail on output_dir itself (e.g. its parent is unwritable) or on
@@ -210,94 +242,26 @@ module RockBooks
       raise Error, "Report directory tree under '#{output_dir}' could not be checked or created: #{e.message}"
     end
 
-
     # Writes content (already rendered) to filespec, converting a write failure
     # (e.g. an unwritable output tree or a full disk) into a RockBooks::Error.
-    # Taking the content rather than a block keeps rendering, which can fail for
-    # other reasons (such as a missing template or font), out of the rescue.
-    private def write_output_file(filespec, content, binary: false)
-      binary ? File.binwrite(filespec, content) : File.write(filespec, content)
+    # Taking the rendered OutputFile keeps rendering, which can fail for other
+    # reasons (such as a missing template or font), out of the rescue.
+    private def write_output_file(output_file)
+      if output_file.binary
+        File.binwrite(output_file.path, output_file.content)
+      else
+        File.write(output_file.path, output_file.content)
+      end
     rescue SystemCallError => e
-      raise Error, "Report file '#{filespec}' could not be written " \
+      raise Error, "Report file '#{output_file.path}' could not be written " \
         "(reports from this run may be incomplete): #{e.message}"
     end
 
-
-    # "./pdf/short_name.pdf" or "./pdf/single-account/short_name.pdf"
-    private def build_filespec(directory, short_name, file_format, single_account: false)
-      fragments = [directory, file_format, "#{short_name}.#{file_format}"]
-      if single_account
-        fragments.insert(2, SINGLE_ACCT_SUBDIR)
+    private def write_report(report, run)
+      progress_bar.advance(caption: "Generating report: #{report.short_name}")
+      per_report_formats.each do |fmt|
+        write_output_file(fmt.render_report(report, run))
       end
-      File.join(*fragments)
-    end
-
-
-    private def report_metadata(doc_short_name)
-      {
-        RBCreator:      "RockBooks v#{context.version} (#{PROJECT_URL})",
-        RBEntity:       context.entity,
-        RBCreated:      context.report_time.to_s,
-        RBDocumentCode: doc_short_name.to_s,
-      }
-    end
-
-
-    # Renders the PDF in memory (as Prawn::Document.generate would) so that writing
-    # it can be separated from rendering it.
-    private def prawn_render_document(report_text, doc_short_name)
-      Prawn::Document.new(info: report_metadata(doc_short_name)) do
-        font(FONT_FILESPEC, size: 10)
-        unicode_nonbreaking_space = "\u00A0"
-        text(report_text.gsub(' ', unicode_nonbreaking_space))
-      end.render
-    end
-
-
-    private def html_metadata_comment(doc_short_name)
-      "\n" + report_metadata(doc_short_name).ai(colors: :none) + "\n"
-    end
-
-
-    private def write_report(short_name, text_report, single_account: false)
-      txt_filespec = build_filespec(output_dir, short_name, 'txt', single_account: single_account)
-      html_filespec = build_filespec(output_dir, short_name, 'html', single_account: single_account)
-      pdf_filespec = build_filespec(output_dir, short_name, 'pdf', single_account: single_account)
-
-      create_text_report = -> { write_output_file(txt_filespec, text_report) }
-
-      create_pdf_report = -> do
-        pdf = prawn_render_document(text_report, short_name)
-        write_output_file(pdf_filespec, pdf, binary: true)
-      end
-
-      create_html_report = -> do
-        data = {
-          report_body:      text_report,
-          title:            "#{short_name} Report -- RockBooks",
-          metadata_comment: html_metadata_comment(short_name),
-        }
-        html_raw_report = ErbHelper.render_hashes('html/report_page.html.erb', data, {})
-        html_report = ReceiptsHyperlinkConverter.convert(html_raw_report, html_filespec,
-          single_account: single_account)
-        write_output_file(html_filespec, html_report)
-      end
-
-      create_text_report.()
-      create_pdf_report.()
-      create_html_report.()
-
-      progress_bar.advance(caption: "Generating report: #{short_name}")
-    end
-
-
-    private def create_index_html
-      progress_bar.advance(caption: 'Generating index.html')
-      filespec = build_filespec(output_dir, 'index', 'html')
-      content = IndexHtmlPage.new(
-        context: context, metadata: html_metadata_comment('index.html'), run_options: run_options
-      ).generate
-      write_output_file(filespec, content)
     end
   end
 end

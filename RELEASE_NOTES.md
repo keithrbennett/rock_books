@@ -2,11 +2,63 @@
 
 [[go to README](README.md)]
 
-### v0.13.1 (Unreleased)
+### v0.14.0 (Unreleased)
 
-* `ReportContext.new` and `BookSetReporter.new` accept an optional `version:`
-  keyword argument (defaulting to `RockBooks::VERSION`), and `ReportContext`
-  exposes `version`.
+This release lets you choose which report output formats to write (`html`,
+`pdf`, `txt`) and changes the default to HTML only.
+
+If you use RockBooks only from the command line, you can skip Breaking Changes:
+Ruby API below.
+
+#### New Features
+
+* **Selectable output formats (`-f` / `--format`):** choose any combination of
+  `html`, `pdf`, and `txt` using comma-separated lists and/or repeated switches
+  (e.g. `rock_books -f html,pdf w`). Selections are processed left to right
+  from `ROCKBOOKS_OPTIONS` and the command line; `clear` empties the selection
+  at that point (e.g. `--format clear,pdf`).
+* **Interactive shell `w` format arguments:** `w` accepts one or more formats
+  that replace the startup selection for that call only, e.g. `w :pdf`,
+  `w 'html,pdf'`, or `w :pdf, :txt`. Plain `w` uses the startup selection again.
+* **HTML index page links:** `html/index.html` is written only when `html` is
+  selected, and links only to the other formats written in that run.
+* **Custom report version:** `ReportContext.new` and `BookSetReporter.new`
+  accept an optional `version:` keyword argument (defaulting to
+  `RockBooks::VERSION`), and `ReportContext` exposes `version`.
+* **`IndexHtmlPage.new`:** accepts an optional `formats:` keyword argument
+  (defaulting to `[]`) controlling the "other formats" links on `index.html`.
+
+#### Breaking Changes: Command Line and Shell
+
+* **HTML-only default:** `write_reports` now writes only HTML (`html`) by
+  default instead of HTML, PDF, and text. When no format is specified, a short
+  hint listing the other available formats is printed to stderr after reports
+  are written (at most once per shell session). To keep the previous output and
+  suppress the hint, pass `--format html,pdf,txt` (or `-f html,pdf,txt`), or
+  set `ROCKBOOKS_OPTIONS='--format html,pdf,txt'`. RockBooks never deletes old
+  reports, so existing `pdf/` and `txt/` directories from earlier runs remain
+  on disk and will no longer be updated unless you select those formats; remove
+  them if you no longer need them.
+* **Unexpected command arguments rejected:** on the command line, commands that
+  take no arguments (all commands except `receipts`, including `w`, `check`,
+  `c`, `jo`, `h`, `proj`, and `rel`) now reject extra arguments as a
+  `BadCommandError` (for example, `rock_books w pdf` or `rock_books check foo`)
+  instead of silently ignoring them.
+* **`-h` / `--help` shows help only:** `-h`/`--help` now replaces any remaining
+  command and arguments with `help` and turns off shell mode (`-s`), so
+  `rock_books w -h` and `rock_books -s -h` (including with `-s` in
+  `ROCKBOOKS_OPTIONS`) show help instead of writing reports or starting the
+  shell. Invalid option values (including unknown or cleared formats) are still
+  reported first.
+
+#### Breaking Changes: Ruby API
+
+* **`BookSetReporter.new` defaults to HTML only:** `BookSetReporter.new` now
+  accepts an optional `formats:` keyword argument and writes HTML only when
+  `formats:` is omitted or `nil`. Library callers that want HTML, PDF, and text
+  must pass `formats: %w[html pdf txt]`. Invalid or empty `formats:` values
+  (including `[]`, `''`, and `:clear`) raise `RockBooks::FormatError` (a new
+  subclass of `RockBooks::Error`).
 
 ### v0.13.0 (2026-12-16)
 

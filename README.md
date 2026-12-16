@@ -16,11 +16,13 @@ A supreme goal of this project is to give _you_ control over your data. Want to
 serialize it to YAML or JSON, or manipulate it in your custom code? No problem!
 
 After entering the data in input files, a single command validates the input and
-generates the reports and home page. A `rockbooks-reports/html/index.html` file
-is generated that links to the reports, input documents, receipts, invoices,
-statements, worksheets, etc., in a unified interface. This `index.html` is for
-viewing on your own computer, either by opening the file directly or by using a
-local web server started in the data directory, which limits browsing to that
+generates the reports and home page. By default, HTML reports and a
+`rockbooks-reports/html/index.html` file are generated, linking to the reports,
+input documents, receipts, invoices, statements, worksheets, etc., in a unified
+interface. PDF and plain-text reports can also be requested with `-f`/`--format`
+(for example, `rock_books -f html,pdf,txt w`). This `index.html` is for viewing
+on your own computer, either by opening the file directly or by using a local
+web server started in the data directory, which limits browsing to that
 directory tree (and the targets of any symbolic links in it). See the security
 warning in [REPORTS.md](REPORTS.md) for the risks of each. Here is an example
 page:
@@ -109,6 +111,7 @@ zero), so that assets equal liabilities plus equity.
 Command Line Switches:        [rock-books version x.y.z at https://github.com/keithrbennett/rock_books]
 
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: true
+-f, --format FORMATS          output formats (html, pdf, txt, or clear), repeatable, default: html
 -h, --help                    show this help
 -i, --input_dir DIR           input directory specification, default: './rockbooks-inputs'
 -o, --output_dir DIR          output (reports) directory specification, default: './rockbooks-reports'
@@ -121,7 +124,7 @@ Commands:
 
 rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
-w[rite_reports]           - write all reports to the output directory (see -o option)
+w[rite_reports]           - write reports to the output directory (see -o, -f; shell accepts formats)
 c[hart_of_accounts]       - chart of accounts
 che[ck]                   - check the input files, reporting all errors, without writing reports
 h[elp]                    - prints this help

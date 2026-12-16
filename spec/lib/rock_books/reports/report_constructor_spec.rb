@@ -74,4 +74,17 @@ RSpec.describe 'report constructors' do
       end
     end
   end
+
+  describe RockBooks::IndexHtmlPage do
+    it 'accepts an optional formats: keyword defaulting to no other formats' do
+      fake_context = Struct.new(:journals, :chart_of_accounts).new([], nil)
+      page = described_class.new(context: fake_context, metadata: '', run_options: nil)
+      expect(page.data[:other_formats]).to eq([])
+
+      page_with_formats = described_class.new(
+        context: fake_context, metadata: '', run_options: nil, formats: [:pdf]
+      )
+      expect(page_with_formats.data[:other_formats]).to eq([{ href: '../pdf', label: 'PDF Format' }])
+    end
+  end
 end

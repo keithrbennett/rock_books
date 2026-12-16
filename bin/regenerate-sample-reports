@@ -41,7 +41,8 @@ Dir.chdir(sample_dir) do
   RockBooks::BookSetReporter.new(
     book_set,
     report_time: SAMPLE_REPORT_TIME,
-    version:     SAMPLE_REPORT_VERSION
+    version:     SAMPLE_REPORT_VERSION,
+    formats:     %w[html pdf txt]
   ).generate
 end
 

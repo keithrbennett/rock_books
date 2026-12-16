@@ -31,15 +31,16 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
     File.write(gem_file, 'stands in for a gem; only its SHA256 is read')
     described_class.new(gem_file).tap do |script|
       allow(script).to receive_messages(
-        gem_spec:                 Gem::Specification.new('rock_books', '1.0.0'),
-        stage_dependencies:       nil,
-        install:                  nil,
-        check_docs:               nil,
-        check_help:               nil,
-        check_mkdown2pdf_version: nil,
-        check_output:             nil,
-        check_write_reports:      nil,
-        check_mkdown2pdf:         nil,
+        gem_spec:                    Gem::Specification.new('rock_books', '1.0.0'),
+        stage_dependencies:          nil,
+        install:                     nil,
+        check_docs:                  nil,
+        check_help:                  nil,
+        check_mkdown2pdf_version:    nil,
+        check_sample_data:           nil,
+        check_write_reports_default: nil,
+        check_write_reports_all:     nil,
+        check_mkdown2pdf:            nil,
         **failures
       )
     end
@@ -58,7 +59,8 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
     result, out, err = smoke_test
     expect(result).to be_a(SystemExit)
     expect(out).to include('✗ the documentation is packaged: missing or empty: MANUAL.md',
-      '✗ rock_books write_reports writes reports')
+      '✗ rock_books write_reports writes HTML by default',
+      '✗ rock_books -f html,pdf,txt write_reports writes all formats')
     expect(err).to match(/ERROR: \d smoke test check\(s\) failed/)
   end
 
@@ -76,7 +78,7 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
   end
 
   it 'runs every check, then aborts if any failed' do
-    script = stubbed_smoke_test(check_docs: 'no docs', check_write_reports: 'no reports')
+    script = stubbed_smoke_test(check_docs: 'no docs', check_write_reports_default: 'no reports')
     result, out, err = capture_output(swallow_exit: true) { script.call }
     expect(result).to be_a(SystemExit)
     expect(out).to end_with(<<~TEXT)
@@ -84,7 +86,8 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
       ✓ rock_books --help shows the version
       ✓ mkdown2pdf --version shows the version
       ✓ rock_books check accepts the sample data
-      ✗ rock_books write_reports writes reports: no reports
+      ✗ rock_books write_reports writes HTML by default: no reports
+      ✓ rock_books -f html,pdf,txt write_reports writes all formats
       ✓ mkdown2pdf renders the manual
     TEXT
     expect(err).to include('ERROR: 2 smoke test check(s) failed for rock_books.gem')

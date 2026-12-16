@@ -1,14 +1,20 @@
 # frozen_string_literal: true
 
 require_relative '../constants'
+require_relative '../reports/output_formats'
 require_relative '../version'
 
 module RockBooks
+  FORMAT_HELP_LINE = '-f, --format FORMATS          output formats ' \
+    "(#{OutputFormats.names.join(', ')}, or #{OutputFormats::CLEAR_KEYWORD}), " \
+    "repeatable, default: #{OutputFormats::DEFAULT_NAMES.join(', ')}".freeze
+
   # Printed by the 'h' command, and when a command is missing or unrecognized.
   HELP_TEXT = "
 Command Line Switches:        [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
 
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
+#{FORMAT_HELP_LINE}
 -h, --help                    show this help
 -i, --input_dir DIR           input directory specification, default: '#{DEFAULT_INPUT_DIR}'
 -o, --output_dir DIR          output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
@@ -21,7 +27,7 @@ Commands:
 
 rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
-w[rite_reports]           - write all reports to the output directory (see -o option)
+w[rite_reports]           - write reports to the output directory (see -o, -f; shell accepts formats)
 c[hart_of_accounts]       - chart of accounts
 che[ck]                   - check the input files, reporting all errors, without writing reports
 h[elp]                    - prints this help

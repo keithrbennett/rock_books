@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'fileutils'
+require 'tempfile'
 require 'tmpdir'
 require 'ostruct'
 require_relative '../../../../lib/rock_books/cmd_line/main'
@@ -177,8 +178,189 @@ RSpec.describe RockBooks::CommandLineInterface do
           expect { suppress_output { cli.process_command_line } }.to raise_error(RockBooks::CommandLineInterface::BadCommandError)
           expect { cli.call }.to output(/Unrecognized command/).to_stdout
             .and raise_error(SystemExit) { |err| expect(err.status).to eq(-1) }
+
+          # No-arg CLI commands reject extra arguments via BadCommandError (stdout after help).
+          [
+            %w[w pdf],
+            %w[write_reports pdf],
+            %w[check foo],
+            %w[che foo],
+            %w[c bar],
+            %w[jo baz],
+            %w[proj x],
+            %w[h x],
+            %w[rel x],
+            %w[rep foo],
+            %w[q foo],
+            %w[x foo],
+          ].each do |cmd_args|
+            ARGV.replace(cmd_args)
+            expected = Regexp.new(
+              "Command Line Switches.*Command '#{cmd_args.first}' takes no arguments; " \
+              "got #{Regexp.escape(cmd_args[1..].inspect)}\\.",
+              Regexp::MULTILINE
+            )
+            expect { cli.call }.to output(expected).to_stdout
+              .and raise_error(SystemExit) { |err| expect(err.status).to eq(-1) }
+          end
+
+          # Commands that take arguments (receipts) still accept them.
+          ARGV.replace(%w[rec a])
+          expect { cli.call }.to output(/Missing Receipts/).to_stdout
         ensure
           ARGV.replace(original_argv)
+        end
+      end
+    end
+
+    it 'passes startup formats and shell w arguments to BookSetReporter without mutating startup selection' do
+      Dir.mktmpdir do |out_dir|
+        opts = build_options(output_dir: out_dir, interactive_mode: true)
+        opts.output_formats = %i[txt]
+        cli = described_class.new(opts)
+
+        received_formats = []
+        fake_reporter = instance_double(RockBooks::BookSetReporter, generate: nil)
+        allow(RockBooks::BookSetReporter).to receive(:new) do |_book_set, **kwargs|
+          received_formats << kwargs[:formats]
+          fake_reporter
+        end
+
+        cli.w
+        cli.w(:pdf)
+        cli.w('pdf')
+        cli.w(:pdf, :txt)
+        cli.w(%i[pdf txt])
+        cli.w('html,pdf')
+        cli.w
+
+        expect(received_formats).to eq([
+          %i[txt],
+          %i[pdf],
+          %i[pdf],
+          %i[pdf txt],
+          %i[pdf txt],
+          %i[html pdf],
+          %i[txt],
+        ])
+      end
+    end
+
+    it 'handles invalid shell w arguments on stderr without loading book_set or exiting' do
+      Dir.mktmpdir do |out_dir|
+        cli = described_class.new(build_options(output_dir: out_dir, interactive_mode: true))
+        expect(RockBooks::BookSetLoader).not_to receive(:load)
+
+        [
+          [nil],
+          [[]],
+          [''],
+          [:clear],
+          [:bogus],
+          [123],
+          [[:pdf, nil]],
+          [[[:pdf]]],
+        ].each do |bad_args|
+          result = :not_nil
+          expect { result = cli.w(*bad_args) }.to output(/Valid formats: html, pdf, txt\./i).to_stderr
+          expect(result).to be_nil
+        end
+      end
+    end
+
+    it 'tolerates run_options without an output_formats member in cmd_w' do
+      Dir.mktmpdir do |out_dir|
+        struct_opts = Struct.new(
+          :input_dir, :output_dir, :receipt_dir, :extra_output_line,
+          :do_receipts, :interactive_mode, :verbose_mode, :suppress_command_line_validation
+        ).new(sample_input_dir, out_dir, sample_receipt_dir, true, false, false, false, false)
+        cli = described_class.new(struct_opts)
+
+        fake_reporter = instance_double(RockBooks::BookSetReporter, generate: nil)
+        allow(RockBooks::BookSetReporter).to receive(:new).and_return(fake_reporter)
+        expect { cli.cmd_w }.to output(/Only html was written/).to_stderr
+        expect(RockBooks::BookSetReporter).to have_received(:new).with(anything, formats: nil)
+      end
+    end
+
+    describe 'default format hint' do
+      def capture_stderr_with_tempfile
+        old_err = $stderr
+        Tempfile.create('rock_books-stderr') do |file|
+          $stderr = file
+          yield
+          file.flush
+          file.rewind
+          file.read
+        end
+      ensure
+        $stderr = old_err
+      end
+
+      it 'prints the CLI hint after generate completes on default runs, and omits it when explicit or nil' do
+        Dir.mktmpdir do |out_dir|
+          cli = described_class.new(build_options(output_dir: out_dir, do_receipts: false))
+          err = capture_stderr_with_tempfile { cli.cmd_w }
+          expect(File.exist?(File.join(out_dir, 'html', 'index.html'))).to be true
+          expect(err).to eq("#{RockBooks::OutputFormats.default_hint(mode: :cli)}\n")
+
+          # BookSetReporter itself prints no hint.
+          book_set = RockBooks::BookSetLoader.load(build_options(output_dir: out_dir, do_receipts: false))
+          reporter_err = capture_stderr_with_tempfile { RockBooks::BookSetReporter.new(book_set).generate }
+          expect(reporter_err).to be_empty
+
+          # Explicit -f html or -f pdf prints no hint.
+          %i[html pdf].each do |fmt|
+            explicit_opts = build_options(output_dir: out_dir, do_receipts: false)
+            explicit_opts.output_formats = [fmt]
+            explicit_cli = described_class.new(explicit_opts)
+            allow(RockBooks::BookSetReporter).to receive(:new)
+              .and_return(instance_double(RockBooks::BookSetReporter, generate: nil))
+            expect { explicit_cli.cmd_w }.not_to output.to_stderr
+          end
+        end
+      end
+
+      it 'prints nothing when OutputFormats.default_hint returns nil' do
+        stub_const('RockBooks::OutputFormats::DEFAULT_NAMES', %i[html pdf txt].freeze)
+        Dir.mktmpdir do |out_dir|
+          cli = described_class.new(build_options(output_dir: out_dir, do_receipts: false))
+          allow(RockBooks::BookSetReporter).to receive(:new)
+            .and_return(instance_double(RockBooks::BookSetReporter, generate: nil))
+          expect { cli.cmd_w }.not_to output.to_stderr
+        end
+      end
+
+      it 'shows the shell hint at most once per session, unaffected by explicit or failed w calls' do
+        Dir.mktmpdir do |out_dir|
+          cli = described_class.new(
+            build_options(output_dir: out_dir, do_receipts: false, interactive_mode: true)
+          )
+          fake_reporter = instance_double(RockBooks::BookSetReporter)
+          allow(RockBooks::BookSetReporter).to receive(:new).and_return(fake_reporter)
+
+          # Explicit w :pdf shows no hint and does not consume the one-time hint.
+          allow(fake_reporter).to receive(:generate)
+          expect { cli.w(:pdf) }.not_to output.to_stderr
+
+          # Failed plain w shows no hint and does not consume the one-time hint.
+          allow(fake_reporter).to receive(:generate).and_raise(RockBooks::Error, 'disk full')
+          expect do
+            expect { cli.w }.to raise_error(RockBooks::Error, 'disk full')
+          end.not_to output.to_stderr
+
+          # First successful plain w prints the shell hint once.
+          allow(fake_reporter).to receive(:generate)
+          expect { cli.w }.to output("#{RockBooks::OutputFormats.default_hint(mode: :shell)}\n").to_stderr
+
+          # Second plain w does not repeat it.
+          expect { cli.w }.not_to output.to_stderr
+
+          # Shell started with explicit -f html never shows the hint.
+          explicit_opts = build_options(output_dir: out_dir, do_receipts: false, interactive_mode: true)
+          explicit_opts.output_formats = %i[html]
+          explicit_cli = described_class.new(explicit_opts)
+          expect { explicit_cli.w }.not_to output.to_stderr
         end
       end
     end
@@ -274,11 +456,15 @@ RSpec.describe RockBooks::CommandLineInterface do
         expect(opts.receipt_dir).to eq(File.expand_path(sample_receipt_dir))
         expect(opts.extra_output_line).to be false
         expect(opts.do_receipts).to be false
-        expect(opts.interactive_mode).to be true
+        expect(opts.interactive_mode).to be false
         expect(opts.suppress_command_line_validation).to be true
-        expect(ARGV).to include('h')
+        expect(ARGV).to eq(['h'])
 
         ENV.delete('ROCKBOOKS_OPTIONS')
+        ARGV.replace(['-s'])
+        shell_opts = described_class.new.parse_command_line
+        expect(shell_opts.interactive_mode).to be true
+
         ARGV.replace(['--extra_output_line', 'w'])
         long_opts = described_class.new.parse_command_line
         expect(long_opts.extra_output_line).to be true
@@ -323,6 +509,105 @@ RSpec.describe RockBooks::CommandLineInterface do
           a_string_matching(/\A-+\ninvalid option: --unknown-flag/m)
             .and(satisfy { |s| !/\.rb:\d+/.match?(s) })
         ).to_stderr
+      ensure
+        ARGV.replace(original_argv)
+        ENV['ROCKBOOKS_OPTIONS'] = original_env
+      end
+    end
+
+    it 'parses -f/--format options additively with clear, ROCKBOOKS_OPTIONS, and strict validation' do
+      original_argv = ARGV.dup
+      original_env = ENV['ROCKBOOKS_OPTIONS']
+      begin
+        ENV.delete('ROCKBOOKS_OPTIONS')
+
+        ARGV.replace(['w'])
+        expect(described_class.new.parse_command_line.output_formats).to be_nil
+
+        ARGV.replace(['-fhtml', 'w'])
+        expect(described_class.new.parse_command_line.output_formats).to eq(%i[html])
+
+        ARGV.replace(['--format=txt,pdf', 'w'])
+        expect(described_class.new.parse_command_line.output_formats).to eq(%i[pdf txt])
+
+        ARGV.replace(['-f', 'txt', '-f', 'html, pdf', 'w'])
+        expect(described_class.new.parse_command_line.output_formats).to eq(%i[html pdf txt])
+
+        ENV['ROCKBOOKS_OPTIONS'] = '--format pdf'
+        ARGV.replace(['-f', 'html', 'w'])
+        expect(described_class.new.parse_command_line.output_formats).to eq(%i[html pdf])
+
+        ENV['ROCKBOOKS_OPTIONS'] = '--format html,pdf,txt'
+        ARGV.replace(['-f', 'CLEAR,html', 'w'])
+        expect(described_class.new.parse_command_line.output_formats).to eq(%i[html])
+
+        ENV.delete('ROCKBOOKS_OPTIONS')
+        ARGV.replace(['-f'])
+        expect { described_class.new.parse_command_line }.to raise_error(OptionParser::MissingArgument)
+
+        [
+          ['-f', ''],
+          ['--format='],
+          ['-f', '   '],
+          ['-f', 'html,,pdf'],
+          ['-f', 'html,'],
+          ['-f=html'],
+          ['-f', 'bogus,clear,html'],
+          ['-f', 'html pdf'],
+          ['-f', 'clear'],
+          ['-f', 'html,clear'],
+        ].each do |args|
+          ARGV.replace([*args, 'w'])
+          expect { described_class.new.parse_command_line }.to raise_error(RockBooks::FormatError)
+        end
+
+        ENV['ROCKBOOKS_OPTIONS'] = '-f pdf'
+        ARGV.replace(['-f', 'clear', 'w'])
+        expect { described_class.new.parse_command_line }.to raise_error(RockBooks::FormatError)
+        ENV.delete('ROCKBOOKS_OPTIONS')
+
+        # Unknown or emptied format fails every command (-h, proj, check) and before -v dump.
+        [['-f', 'bogus'], ['-f', 'clear']].each do |bad_args|
+          [['-h'], ['proj'], ['check']].each do |cmd_args|
+            ARGV.replace([*bad_args, '-v', *cmd_args])
+            expect do
+              expect { described_class.new.parse_command_line }.to raise_error(RockBooks::FormatError)
+            end.not_to output(/Run Options:/).to_stdout
+          end
+        end
+
+        # Through Main#call: FormatError prints cleanly to stderr with exit -1 and no backtrace.
+        ARGV.replace(['-f=html', 'w'])
+        expect do
+          expect { described_class.new.call }.to raise_error(SystemExit) { |e| expect(e.status).to eq(-1) }
+        end.to output(
+          a_string_matching(/\A-+\nUnknown output format '=html'.*Use '-f html' or '--format=html'/m)
+            .and(satisfy { |s| !/\.rb:\d+/.match?(s) })
+        ).to_stderr
+      ensure
+        ARGV.replace(original_argv)
+        ENV['ROCKBOOKS_OPTIONS'] = original_env
+      end
+    end
+
+    it 'shows help and does nothing else for -h with commands, extra args, or -s' do
+      original_argv = ARGV.dup
+      original_env = ENV['ROCKBOOKS_OPTIONS']
+      begin
+        ENV.delete('ROCKBOOKS_OPTIONS')
+        expect(RockBooks::BookSetReporter).not_to receive(:new)
+        allow(RockBooks::CommandLineInterface).to receive(:new).and_wrap_original do |orig, *args|
+          orig.call(*args).tap { |cli| expect(cli).not_to receive(:run_shell) }
+        end
+
+        [['w', '-h'], ['-h', 'foo'], ['-s', '-h']].each do |args|
+          ARGV.replace(args)
+          expect { described_class.new.call }.to output(/Command Line Switches/).to_stdout
+        end
+
+        ENV['ROCKBOOKS_OPTIONS'] = '-s'
+        ARGV.replace(['-h'])
+        expect { described_class.new.call }.to output(/Command Line Switches/).to_stdout
       ensure
         ARGV.replace(original_argv)
         ENV['ROCKBOOKS_OPTIONS'] = original_env

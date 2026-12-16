@@ -25,15 +25,18 @@ RSpec.describe RockBooks::BookSetReporter do
 
   # generate creates the reporter's progress bar, which captures $stderr at that
   # moment, so run generate inside suppress_output (constructing the reporter needn't be).
-  def build_reporter(output_dir)
-    described_class.new(RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false)))
+  def build_reporter(output_dir, formats: nil)
+    described_class.new(
+      RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false)),
+      formats: formats
+    )
   end
 
   it 'generates TXT, HTML, and PDF reports and index.html for sample_data/minimal' do
     Dir.mktmpdir do |output_dir|
       book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
       suppress_output do
-        reporter = described_class.new(book_set)
+        reporter = described_class.new(book_set, formats: %w[html pdf txt])
         reporter.generate
       end
 
@@ -93,7 +96,9 @@ RSpec.describe RockBooks::BookSetReporter do
       output_dirs.each do |output_dir|
         book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
         report_time = Time.utc(2019, 1, 1) # as in bin/regenerate-sample-reports
-        suppress_output { described_class.new(book_set, report_time: report_time).generate }
+        suppress_output do
+          described_class.new(book_set, report_time: report_time, formats: %w[html pdf txt]).generate
+        end
       end
 
       balance_sheet_txt = File.read(File.join(output_dirs.first, 'txt', 'balance_sheet.txt'))
@@ -122,7 +127,9 @@ RSpec.describe RockBooks::BookSetReporter do
   it 'uses a custom version in text, HTML, and PDF reports when version: is passed' do
     Dir.mktmpdir do |output_dir|
       book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
-      reporter = described_class.new(book_set, report_time: Time.utc(2019, 1, 1), version: 'x.y.z')
+      reporter = described_class.new(
+        book_set, report_time: Time.utc(2019, 1, 1), version: 'x.y.z', formats: %w[html pdf txt]
+      )
       expect(reporter.context.version).to eq('x.y.z')
       suppress_output { reporter.generate }
 
@@ -210,7 +217,7 @@ RSpec.describe RockBooks::BookSetReporter do
     Dir.mktmpdir do |dir|
       new_dir = File.join(dir, 'new', 'reports')
       suppress_output { build_reporter(new_dir).generate }
-      expect(File.exist?(File.join(new_dir, 'txt', 'balance_sheet.txt'))).to be true
+      expect(File.exist?(File.join(new_dir, 'html', 'balance_sheet.html'))).to be true
 
       expect_failure = ->(output_dir, message) do
         suppress_output do
@@ -237,13 +244,13 @@ RSpec.describe RockBooks::BookSetReporter do
       expect_failure.("#{dir}/bad\0name", /could not be checked or created: .*null byte/)
       expect_failure.(123, /could not be checked or created: no implicit conversion/)
 
-      # The output directory exists, but one of its format subdirectories is a file.
+      # The output directory exists, but one of its selected format subdirectories is a file.
       partial_dir = File.join(dir, 'partial')
       FileUtils.mkdir_p(partial_dir)
-      partial_txt = File.join(partial_dir, 'txt')
-      File.write(partial_txt, 'x')
+      partial_html = File.join(partial_dir, 'html')
+      File.write(partial_html, 'x')
       expect_failure.(partial_dir,
-        /tree under '#{Regexp.escape(partial_dir)}' could not be checked or created: .*txt/)
+        /tree under '#{Regexp.escape(partial_dir)}' could not be checked or created: .*html/)
 
       ['', nil, '   ', "\t"].each { |blank| expect_failure.(blank, /No output directory was specified/) }
     end
@@ -262,9 +269,9 @@ RSpec.describe RockBooks::BookSetReporter do
     end
 
     # Each case makes one directory unwritable, so that the first write into it fails:
-    # html/index.html (written by create_index_html, before any report), the first
-    # per-report .txt and .pdf files, and the single-account .html reports (written
-    # by create_html_report).
+    # html/index.html (written by HtmlFormat#render_before_reports, before any report),
+    # the first per-report .txt and .pdf files, and the single-account .html reports
+    # (written by HtmlFormat#render_report).
     {
       'html'                => /index\.html/,
       'txt'                 => /[^\/']+\.txt/,
@@ -286,7 +293,7 @@ RSpec.describe RockBooks::BookSetReporter do
               .*incomplete.*Permission\ denied
             }x
             suppress_output do
-              reporter = build_reporter(output_dir)
+              reporter = build_reporter(output_dir, formats: %w[html pdf txt])
               expect { reporter.generate }.to raise_error(RockBooks::Error, expected_message)
               expect(reporter.progress_bar).to be_stopped
             end
@@ -313,13 +320,14 @@ RSpec.describe RockBooks::BookSetReporter do
     it 'does not report a PDF rendering error (e.g. a missing font) as a write failure' do
       Dir.mktmpdir do |output_dir|
         suppress_output do
-          reporter = build_reporter(output_dir)
-          allow(reporter).to receive(:prawn_render_document).and_raise(Errno::ENOENT, 'font.ttf')
+          reporter = build_reporter(output_dir, formats: %w[html pdf])
+          pdf_format = RockBooks::OutputFormats.fetch(:pdf)
+          allow(pdf_format).to receive(:render_prawn_document).and_raise(Errno::ENOENT, 'font.ttf')
           expect { reporter.generate }.to raise_error(Errno::ENOENT, /font\.ttf/)
           expect(reporter.progress_bar).to be_stopped
 
           # The same reporter can generate again, with a fresh progress bar.
-          allow(reporter).to receive(:prawn_render_document).and_call_original
+          allow(pdf_format).to receive(:render_prawn_document).and_call_original
           reporter.generate
           expect(reporter.progress_bar).to be_complete
         end
@@ -358,7 +366,7 @@ RSpec.describe RockBooks::BookSetReporter do
       book_set = RockBooks::BookSet.new(run_options, chart, [journal])
       reporter = nil
       suppress_output do
-        reporter = described_class.new(book_set)
+        reporter = described_class.new(book_set, formats: %w[html txt])
         reporter.generate
       end
 
@@ -413,6 +421,171 @@ RSpec.describe RockBooks::BookSetReporter do
       end.new(RockBooks::ReportContext.new(book_set))
       expect { helper_host.account_code_name_type_string_for_code('missing_code') }
         .to raise_error(RockBooks::Error, /Account for code missing_code not found/)
+    end
+  end
+
+  describe 'format selection' do
+    it 'writes HTML only by default when formats: is omitted or nil' do
+      [nil, :omitted].each do |mode|
+        Dir.mktmpdir do |output_dir|
+          book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false))
+          reporter =
+            mode == :omitted ? described_class.new(book_set) : described_class.new(book_set, formats: nil)
+          expect(reporter.format_names).to eq(%i[html])
+          suppress_output { reporter.generate }
+
+          expect(File.exist?(File.join(output_dir, 'html', 'index.html'))).to be true
+          expect(File.exist?(File.join(output_dir, 'html', 'balance_sheet.html'))).to be true
+          expect(File.exist?(File.join(output_dir, 'html', 'single-account', 'acct_ck.hsbc.html'))).to be true
+          expect(Dir.exist?(File.join(output_dir, 'pdf'))).to be false
+          expect(Dir.exist?(File.join(output_dir, 'txt'))).to be false
+
+          index_html = File.read(File.join(output_dir, 'html', 'index.html'))
+          expect(index_html).not_to include('id="other-formats"')
+        end
+      end
+    end
+
+    [
+      { formats: %w[html],          heading: nil },
+      { formats: %w[pdf],           heading: nil },
+      { formats: %w[txt],           heading: nil },
+      { formats: %w[html pdf],      heading: 'Reports in PDF Format' },
+      { formats: %w[html txt],      heading: 'Reports in Text Format' },
+      { formats: %w[pdf txt],       heading: nil },
+      { formats: %w[html pdf txt],  heading: 'Reports in PDF and Text Formats' },
+    ].each do |entry|
+      it "writes only #{entry[:formats].join(', ')} when formats: #{entry[:formats].inspect} is given" do
+        selected = entry[:formats]
+        unselected = %w[html pdf txt] - selected
+
+        Dir.mktmpdir do |output_dir|
+          reporter = build_reporter(output_dir, formats: selected)
+          expect(reporter.format_names).to eq(selected.map(&:to_sym))
+          suppress_output { reporter.generate }
+
+          selected.each do |fmt|
+            balance_sheet = File.join(output_dir, fmt, "balance_sheet.#{fmt}")
+            expect(File.exist?(balance_sheet)).to be true
+            expect(File.binread(balance_sheet).start_with?('%PDF-')).to be true if fmt == 'pdf'
+            single_acct = File.join(output_dir, fmt, 'single-account', "acct_ck.hsbc.#{fmt}")
+            expect(File.exist?(single_acct)).to be true
+          end
+
+          unselected.each do |fmt|
+            expect(Dir.exist?(File.join(output_dir, fmt))).to be false
+          end
+
+          index_path = File.join(output_dir, 'html', 'index.html')
+          if selected.include?('html')
+            expect(File.exist?(index_path)).to be true
+            index_html = File.read(index_path)
+            if entry[:heading]
+              expect(index_html).to include(entry[:heading])
+              (selected - ['html']).each { |fmt| expect(index_html).to include("href=\"../#{fmt}\"") }
+              unselected.each { |fmt| expect(index_html).not_to include("href=\"../#{fmt}\"") }
+            else
+              expect(index_html).not_to include('id="other-formats"')
+              expect(index_html).not_to include('href="../pdf"')
+              expect(index_html).not_to include('href="../txt"')
+            end
+          else
+            expect(File.exist?(index_path)).to be false
+          end
+        end
+      end
+    end
+
+    it 'ignores blocked or unwritable directories for unselected formats' do
+      skip 'root ignores directory permissions' if Process.uid.zero?
+
+      Dir.mktmpdir do |output_dir|
+        File.write(File.join(output_dir, 'pdf'), 'blocking file')
+        txt_dir = File.join(output_dir, 'txt')
+        FileUtils.mkdir_p(txt_dir)
+        File.chmod(0o500, txt_dir)
+        begin
+          reporter = build_reporter(output_dir, formats: :html)
+          suppress_output { expect { reporter.generate }.not_to raise_error }
+          expect(File.exist?(File.join(output_dir, 'html', 'index.html'))).to be true
+        ensure
+          File.chmod(0o700, txt_dir)
+        end
+      end
+    end
+
+    it 'leaves stale output untouched and does not link unselected directories from earlier runs' do
+      Dir.mktmpdir do |output_dir|
+        suppress_output { build_reporter(output_dir, formats: %w[html pdf txt]).generate }
+        pdf_sentinel = File.join(output_dir, 'pdf', 'balance_sheet.pdf')
+        txt_sentinel = File.join(output_dir, 'txt', 'balance_sheet.txt')
+        expect(File.exist?(pdf_sentinel)).to be true
+        expect(File.exist?(txt_sentinel)).to be true
+
+        suppress_output { build_reporter(output_dir, formats: :html).generate }
+        expect(File.exist?(pdf_sentinel)).to be true
+        expect(File.exist?(txt_sentinel)).to be true
+        index_html = File.read(File.join(output_dir, 'html', 'index.html'))
+        expect(index_html).not_to include('id="other-formats"')
+        expect(index_html).not_to include('href="../pdf"')
+        expect(index_html).not_to include('href="../txt"')
+
+        File.write(File.join(output_dir, 'html', 'index.html'), 'previous index')
+        suppress_output { build_reporter(output_dir, formats: :pdf).generate }
+        expect(File.read(File.join(output_dir, 'html', 'index.html'))).to eq('previous index')
+      end
+    end
+
+    it 'validates formats in initialize before creating any directories' do
+      Dir.mktmpdir do |dir|
+        out_dir = File.join(dir, 'never_created')
+        book_set = RockBooks::BookSetLoader.load(run_options_for(out_dir, do_receipts: false))
+
+        [:bogus, [], '', '   ', :clear, %w[clear pdf], [:pdf, nil], [[:pdf]], 123].each do |bad|
+          expect { described_class.new(book_set, formats: bad) }.to raise_error(RockBooks::FormatError)
+        end
+        expect(Dir.exist?(out_dir)).to be false
+      end
+    end
+
+    it 'supports BookSet#all_reports without passing formats or creating directories' do
+      Dir.mktmpdir do |dir|
+        out_dir = File.join(dir, 'never_created')
+        book_set = RockBooks::BookSetLoader.load(run_options_for(out_dir, do_receipts: false))
+        expect(book_set.all_reports).to include(:bs_is, :chart_of_accounts, :journals)
+        expect(Dir.exist?(out_dir)).to be false
+      end
+    end
+
+    it 'derives progress bar totals and stops the bar on first-report failure without HTML' do
+      skip 'root ignores directory permissions' if Process.uid.zero?
+
+      Dir.mktmpdir do |output_dir|
+        html_reporter = build_reporter(output_dir, formats: :html)
+        suppress_output { html_reporter.generate }
+        expect(html_reporter.progress_bar.total).to eq(html_reporter.report_count + 2)
+        expect(html_reporter.progress_bar).to be_complete
+
+        txt_reporter = build_reporter(output_dir, formats: :txt)
+        suppress_output { txt_reporter.generate }
+        expect(txt_reporter.progress_bar.total).to eq(txt_reporter.report_count + 1)
+        expect(txt_reporter.progress_bar).to be_complete
+      end
+
+      Dir.mktmpdir do |output_dir|
+        txt_dir = File.join(output_dir, 'txt')
+        FileUtils.mkdir_p(File.join(txt_dir, 'single-account'))
+        File.chmod(0o500, txt_dir)
+        begin
+          failing_reporter = build_reporter(output_dir, formats: :txt)
+          suppress_output do
+            expect { failing_reporter.generate }.to raise_error(RockBooks::Error, /balance_sheet\.txt/)
+            expect(failing_reporter.progress_bar).to be_stopped
+          end
+        ensure
+          File.chmod(0o700, txt_dir)
+        end
+      end
     end
   end
 end

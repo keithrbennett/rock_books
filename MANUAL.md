@@ -33,11 +33,16 @@ reporting period (probably a year).
 Here are the subdirectories:
 
 * `rockbooks-inputs` - all input documents (chart of accounts, journals)
-* `rockbooks-reports` - all generated reports and web content. RockBooks
-  overwrites reports each time it writes them, but never deletes any. Reports
-  for accounts or journals that you have since removed therefore stay in this
-  directory; to keep only current reports (for example, before zipping the
-  directory for your accountant), delete this directory before writing reports.
+* `rockbooks-reports` - all generated reports and web content. By default, only
+  HTML (`html`) is written; use `-f`/`--format` (e.g.
+  `rock_books -f html,pdf,txt w`) or `ROCKBOOKS_OPTIONS` to select other
+  formats. RockBooks overwrites reports each time it writes them, but never
+  deletes any. Reports for accounts or journals that you have since removed
+  therefore stay in this directory, and formats not chosen in a run keep their
+  old files from earlier runs (including `html/index.html` after a run that does
+  not select HTML). To keep only current reports (for example, before zipping
+  the directory for your accountant), delete this directory before writing
+  reports.
 * `receipts` - receipts and invoices from vendors
 * `invoices` - sales invoices (not invoices from vendors)
 * `statements` - downloaded statements from financial institutions, etc.

@@ -9,11 +9,14 @@ zip file in a file explorer.)]
 
 ## Viewing the Data
 
-To view the generated reports and their supporting documents, you will need to
-open the file `rockbooks-reports/html/index.html`. Using a file explorer (e.g.
-_Explorer_ on Windows or _Finder_ on Mac) you can double-click
-`rockbooks-reports`, then double-click `html`, then double-click `index.html`.
-This should bring up a page looking something like this:
+By default, RockBooks generates HTML reports and the home page
+`rockbooks-reports/html/index.html`. To view the generated reports and their
+supporting documents, open `rockbooks-reports/html/index.html` (if only `pdf` or
+`txt` was requested with `-f`/`--format`, `index.html` is not generated and you
+can open files directly in `rockbooks-reports/pdf` or `rockbooks-reports/txt`).
+Using a file explorer (e.g. _Explorer_ on Windows or _Finder_ on Mac) you can
+double-click `rockbooks-reports`, then double-click `html`, then double-click
+`index.html`. This should bring up a page looking something like this:
 
 ![sample RockBooks data home page](assets/doc-images/sample-index-html.png "Sample RockBooks Data Home Page")
 
@@ -69,7 +72,8 @@ switch.
 When you initially submit your data to your accountant, he or she may offer
 corrections and suggestions. Be prepared to regenerate the reports after making
 any changes. It's easy to do; in a terminal, run `rock_books w` in the project
-data directory.
+data directory (or `rock_books -f html,pdf,txt w` to include PDF and text copies
+alongside HTML).
 
 Assuming the accountant wants a zip file, in a terminal, run
 `zip -r my-data.zip .` (although this would work, it's probably better to
@@ -104,8 +108,11 @@ with that day's transactions, and include it in their totals.
 ## HTML, PDF, and Text Formats
 
 The simplest and most productive way to view the data is opening its
-`index.html` page in a web browser, but each report is also provided in text and
-PDF formats, in case that might be useful to you.
+`index.html` page in a web browser, so RockBooks writes HTML (`html`) only by
+default. You can also generate PDF (`pdf`) and plain-text (`txt`) reports with
+`-f`/`--format` (for example, `rock_books -f html,pdf,txt w`, or by setting
+`ROCKBOOKS_OPTIONS='--format html,pdf,txt'`), or in the interactive shell by
+passing formats to `w` (for example, `w :pdf` or `w 'html,pdf'`).
 
 ## Browsing the Files
 
@@ -145,6 +152,10 @@ from its top. Here is a sample RockBooks data directory tree:
 │   └── southwest-visa
 └── worksheets
 ```
+
+Only subdirectories for the selected formats are created under
+`rockbooks-reports` (`html/` by default; `pdf/` and `txt/` when requested with
+`-f`/`--format`).
 
 As an example of a useful directory that is not accessible via the other
 buttons, you can see a `govt` directory. This might be where the client has
