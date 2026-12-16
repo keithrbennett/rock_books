@@ -106,7 +106,7 @@ zero), so that assets equal liabilities plus equity.
 #### RockBooks Help Text
 
 ```
-Command Line Switches:                    [rock-books version x.y.z at https://github.com/keithrbennett/rock_books]
+Command Line Switches:        [rock-books version x.y.z at https://github.com/keithrbennett/rock_books]
 
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: true
 -h, --help                    show this help

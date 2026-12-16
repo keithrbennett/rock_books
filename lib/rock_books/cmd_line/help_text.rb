@@ -6,7 +6,7 @@ require_relative '../version'
 module RockBooks
   # Printed by the 'h' command, and when a command is missing or unrecognized.
   HELP_TEXT = "
-Command Line Switches:                    [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
+Command Line Switches:        [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
 
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
 -h, --help                    show this help
