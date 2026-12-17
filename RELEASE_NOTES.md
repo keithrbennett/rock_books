@@ -28,6 +28,14 @@ Ruby API below.
 * **`IndexHtmlPage.new`:** accepts an optional `formats:` keyword argument
   (defaulting to `[]`) controlling the "other formats" links on `index.html`.
 
+#### Bug Fixes
+
+* **Chart of accounts `equity` type:** writing `equity` (any capitalization) as
+  an account type in a chart of accounts is now recognized as `:equity` instead
+  of being misclassified as `:expense` by its first letter (`E`). Exact type
+  words (`asset`, `liability`, `equity`, `income`, `expense`) are checked before
+  the legacy first-letter fallback (`A`, `L`, `O`, `I`, `E`).
+
 #### Breaking Changes: Command Line and Shell
 
 * **HTML-only default:** `write_reports` now writes only HTML (`html`) by

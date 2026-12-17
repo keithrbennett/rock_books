@@ -117,7 +117,8 @@ module RockBooks
     it 'freezes its accounts so they cannot disagree with the code lookup' do
       account = sample_chart.accounts.first
       expect(sample_chart.accounts).to be_frozen
-      expect { account.code = 'zz' }.to raise_error(FrozenError)
+      expect(account).to be_frozen
+      expect(account).not_to respond_to(:code=)
       expect { account.code << 'X' }.to raise_error(FrozenError)
       expect { account.name << 'X' }.to raise_error(FrozenError)
       expect(sample_chart.account_for_code(sample_code)).to equal(account)
@@ -203,6 +204,26 @@ module RockBooks
       expect(full_chart.debit_or_credit_for_code('l1')).to eq(:credit)
       expect(full_chart.debit_or_credit_for_code('o1')).to eq(:credit)
       expect(full_chart.debit_or_credit_for_code('i1')).to eq(:credit)
+
+      word_chart = described_class.from_string(<<~CHART)
+        @title: Word Types
+        @doc_type: chart_of_accounts
+        @entity: Test
+        @start_date: 2019-01-01
+        @end_date: 2019-12-31
+        a1 asset Cash
+        l1 Liability Loan
+        e1 equity Owner Equity
+        e2 EQUITY Retained Earnings
+        i1 income Sales
+        x1 expense Rent
+      CHART
+      expect(word_chart.type_for_code('a1')).to eq(:asset)
+      expect(word_chart.type_for_code('l1')).to eq(:liability)
+      expect(word_chart.type_for_code('e1')).to eq(:equity)
+      expect(word_chart.type_for_code('e2')).to eq(:equity)
+      expect(word_chart.type_for_code('i1')).to eq(:income)
+      expect(word_chart.type_for_code('x1')).to eq(:expense)
       expect { full_chart.debit_or_credit_for_code('missing') }
         .to raise_error(RockBooks::Error, /Unexpected type/)
       expect(full_chart.account_codes_of_type(:asset)).to eq(['a1'])

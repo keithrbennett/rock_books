@@ -142,8 +142,8 @@ module RockBooks
         end
 
         begin
-          account_type = AccountType.letter_to_type(account_type_token)
-          accounts << Account.new(code.freeze, account_type.symbol, name.freeze).freeze
+          account_type = AccountType.parse(account_type_token)
+          accounts << Account.new(code, account_type.symbol, name)
           @account_line_nums[code] = line_num
         rescue Error => e
           reject_account(code)
