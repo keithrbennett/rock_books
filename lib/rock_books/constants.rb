@@ -27,6 +27,59 @@ module RockBooks
   SINGLE_ACCT_SUBDIR  = 'single-account'
   ZERO                = BigDecimal('0')
 
+  # Coerces and validates a monetary input amount as a finite, whole-cent BigDecimal.
+  # Rejects Floats, sub-cent precision, non-finite values, and non-plain strings.
+  # Normalizes negative zero to ZERO.
+  def self.normalize_exact_amount(value)
+    require_relative 'errors/error'
+
+    if value.is_a?(Float)
+      raise Error, "Amount cannot be a Float (#{value.inspect}); use BigDecimal, Integer, or String."
+    end
+
+    decimal = case value
+    when BigDecimal then value
+    when Integer    then BigDecimal(value)
+    when String
+      unless PLAIN_DECIMAL_REGEX.match?(value)
+        raise Error, "Invalid amount string #{value.inspect}."
+      end
+
+      BigDecimal(value)
+    else
+      raise Error, "Invalid amount #{value.inspect} (#{value.class})."
+    end
+
+    raise Error, "Amount must be finite: #{value.inspect}." unless decimal.finite?
+
+    unless decimal.round(2) == decimal
+      raise Error, "Amount '#{value}' has more than 2 decimal places."
+    end
+
+    decimal.zero? ? ZERO : decimal
+  end
+
+  # Validates a document text_file_name: basename only (no directory separators),
+  # no control characters, not '.' or '..', and ending with '.txt'.
+  def self.validate_text_file_name(name)
+    require_relative 'errors/error'
+
+    valid = name.is_a?(String) &&
+      !name.empty? &&
+      !%r{[/\\]}.match?(name) &&
+      !/[[:cntrl:]]/.match?(name) &&
+      name != '.' &&
+      name != '..' &&
+      name.end_with?('.txt') &&
+      name.length > 4
+
+    unless valid
+      raise Error, "Invalid text_file_name #{name.inspect}: must be a basename ending in '.txt'."
+    end
+
+    name.dup.freeze
+  end
+
   # Floats are converted via their shortest round-trip representation (0.1 -> "0.1"), which is needed
   # for amounts in older YAML dumps. A Float that already carries binary error (e.g. 0.1 + 0.2) keeps it
   # (0.30000000000000004); pass Strings, Integers, or BigDecimals for exact amounts.

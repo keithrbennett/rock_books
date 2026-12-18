@@ -11,54 +11,17 @@ require_relative '../errors/missing_account_code_error'
 require_relative '../errors/missing_date_prefix_error'
 require_relative '../helpers/parse_helper'
 require_relative '../types/acct_amount'
+require_relative '../types/expanded_entry'
 require_relative '../types/journal_entry_context'
+require_relative '../types/text_block'
 require_relative 'journal_entry'
 require_relative 'journal_entry_builder'
 
 module RockBooks
-  # The journal will create journal entries, each of which containing an array of account/amount objects,
-  # copying the entry date to them.
-  #
-  # Warning: Any line beginning with a number will be assumed to be the date of a data line for an entry,
-  # so descriptions cannot begin with a number.
+  # Immutable canonical model of a journal (regular or general).
+  # Holds input JournalEntry and TextBlock items; debit/credit AcctAmount postings
+  # are computed on demand via #expand_entry and #expanded_entries.
   class Journal
-    def self.from_file(chart_of_accounts, file)
-      new(chart_of_accounts, ParseHelper.read_lines(file), filespec: file)
-    end
-
-    def self.from_string(chart_of_accounts, string)
-      new(chart_of_accounts, string.split("\n"))
-    end
-
-    # Returns the entries in the specified documents, sorted by date and document short name,
-    # optionally filtered with the specified filter.
-    def self.entries_in_documents(documents, filter: nil)
-      entries = documents.each_with_object([]) do |document, entries|
-        entries << document.entries
-      end.flatten
-
-      if filter
-        entries = entries.select { |entry| filter.(entry) }
-      end
-
-      JournalEntry.sorted_by_date(entries)
-    end
-
-    def self.acct_amounts_in_documents(documents, entries_filter: nil, acct_amounts_filter: nil)
-      entries = entries_in_documents(documents, filter: entries_filter)
-
-      acct_amounts = entries.each_with_object([]) do |entry, acct_amounts|
-        acct_amounts << entry.acct_amounts
-      end.flatten
-
-      if acct_amounts_filter
-        acct_amounts = AcctAmount.filter(acct_amounts, acct_amounts_filter)
-      end
-
-      acct_amounts
-    end
-
-
     DOC_TYPES = %w[journal general_journal].freeze
     VALID_DEBIT_OR_CREDIT = %i[debit credit].freeze
     PERMITTED_SHORT_NAME_REGEX = /\A\w[\w.-]*\z/
@@ -75,9 +38,9 @@ module RockBooks
     # A directive, in error, that was probably intended to be @date_prefix. Captures its value.
     MISSPELLED_DATE_PREFIX_REGEX = /\A@?(?:#{DATE_PREFIX_NAME_REGEX}|prefix(?![\w.-]))[\s:]*(?<value>.*)\z/i
 
-    # Directives, other than @doc_type (see ParseHelper), with the colon missing or misplaced, or the '@' missing. These would otherwise be taken for
-    # description text. ('title:' without the '@' is not included, since a description could contain it, nor is
-    # 'prefix' unless followed by what looks like a date prefix.)
+    # Directives, other than @doc_type (see ParseHelper), with the colon missing or misplaced, or the '@' missing.
+    # These would otherwise be taken for description text. ('title:' without the '@' is not included, since a
+    # description could contain it, nor is 'prefix' unless followed by what looks like a date prefix.)
     MALFORMED_DIRECTIVE_REGEX = /
       \A(
         @(title|short_name|account_code|debit_or_credit|prefix)(?![\w.-]) |
@@ -91,41 +54,258 @@ module RockBooks
     # These are caused by a missing directive, and so would otherwise be reported for every entry.
     ERRORS_REPORTED_ONCE = [MissingAccountCodeError, MissingDatePrefixError].freeze
 
-    attr_reader :short_name, :account_code, :chart_of_accounts, :date_prefix, :debit_or_credit, :doc_type,
-      :title, :entries, :filespec
+    def self.from_file(chart_of_accounts, file)
+      from_lines(chart_of_accounts, ParseHelper.read_lines(file), filespec: file)
+    end
 
-    # short_name is a name that will appear on reports identifying the journal from which a transaction comes
-    #
-    # All lines are parsed even if some are in error. If an error_collector is passed, the errors are added to it,
-    # and the journal, if there were any, is incomplete and fit only for further validation;
-    # otherwise an error reporting all of them is raised.
-    def initialize(chart_of_accounts, input_lines, filespec: nil, error_collector: nil)
+    def self.from_string(chart_of_accounts, string)
+      from_lines(chart_of_accounts, string.split("\n"))
+    end
+
+    # Temporary text-line parser entry point; Step 3 extracts this into IO::Text::JournalParser.
+    def self.from_lines(chart_of_accounts, input_lines, filespec: nil, error_collector: nil)
+      journal = allocate
+      journal.send(:initialize_from_lines, chart_of_accounts, input_lines,
+        filespec: filespec, error_collector: error_collector)
+      journal
+    end
+
+    # Returns the expanded entries in the specified documents, sorted by date and document short name,
+    # optionally filtered with the specified filter.
+    def self.entries_in_documents(documents, filter: nil)
+      entries = documents.flat_map(&:expanded_entries)
+
+      if filter
+        entries = entries.select { |entry| filter.(entry) }
+      end
+
+      ExpandedEntry.sorted_by_date(entries)
+    end
+
+    def self.acct_amounts_in_documents(documents, entries_filter: nil, acct_amounts_filter: nil)
+      entries = entries_in_documents(documents, filter: entries_filter)
+      acct_amounts = entries.flat_map(&:acct_amounts)
+
+      if acct_amounts_filter
+        acct_amounts = AcctAmount.filter(acct_amounts, acct_amounts_filter)
+      end
+
+      acct_amounts
+    end
+
+    attr_reader :doc_type, :text_file_name, :title, :short_name, :account_code, :debit_or_credit, :items
+    # Legacy parse-state accessors kept temporarily during Step 2 for JournalEntryBuilder and BookSetLoader;
+    # Step 3 moves these into IO::Text::JournalParser.
+    attr_reader :chart_of_accounts, :date_prefix, :filespec
+
+    # Canonical immutable model constructor.
+    def initialize(doc_type:, title:, short_name:, items:, account_code: nil, debit_or_credit: nil,
+      text_file_name: nil)
+      validate_doc_type(doc_type)
+      @doc_type = doc_type.dup.freeze
+      @title = validate_single_line_string(title, 'title')
+      @short_name = validate_short_name(short_name)
+      @text_file_name = RockBooks.validate_text_file_name(text_file_name || "#{@short_name}.txt")
+      validate_account_header(account_code, debit_or_credit)
+      @account_code = account_code&.dup&.freeze
+      @debit_or_credit = debit_or_credit
+      @items = validate_items(items)
+      @entries = @items.grep(JournalEntry).freeze
+      @expanded_entries = @entries.map { |entry| expand_entry(entry) }.freeze
+      freeze
+    end
+
+    def general_journal?
+      doc_type == 'general_journal'
+    end
+
+    def entries
+      @entries ||= items.grep(JournalEntry).freeze
+    end
+
+    # Computes the signed debit/credit AcctAmount postings for an input JournalEntry.
+    def expand_entry(entry)
+      unless entry.is_a?(JournalEntry)
+        raise Error, "Expected JournalEntry, got #{entry.class}."
+      end
+
+      if general_journal? && entry.regular?
+        raise Error, 'Cannot expand a regular JournalEntry with a general_journal.'
+      elsif !general_journal? && entry.general?
+        raise Error, 'Cannot expand a general JournalEntry with a regular journal.'
+      end
+
+      acct_amounts = if general_journal?
+        entry.lines.map do |line|
+          AcctAmount.new(date: entry.date, code: line.account_code, amount: line.amount)
+        end
+      else
+        main_amount = (debit_or_credit == :debit) ? -entry.total : entry.total
+        other_sign = (debit_or_credit == :debit) ? 1 : -1
+        [
+          AcctAmount.new(date: entry.date, code: account_code, amount: main_amount),
+          *entry.lines.map do |line|
+            AcctAmount.new(date: entry.date, code: line.account_code, amount: line.amount * other_sign)
+          end,
+        ]
+      end
+
+      ExpandedEntry.new(entry: entry, doc_short_name: short_name, acct_amounts: acct_amounts)
+    end
+
+    def expanded_entries
+      @expanded_entries ||= entries.map { |entry| expand_entry(entry) }.freeze
+    end
+
+    def acct_amounts
+      expanded_entries.flat_map(&:acct_amounts)
+    end
+
+    def totals_by_account
+      acct_amounts.each_with_object(Hash.new(ZERO)) { |aa, totals| totals[aa.code] += aa.amount }
+    end
+
+    def total_amount
+      AcctAmount.total_amount(acct_amounts)
+    end
+
+    # Whether the short name, or the directive intended to set it, has been reported as an error,
+    # and so needs no more validation. (Removed in Step 3 when parsing moves to Text::JournalParser.)
+    def short_name_rejected? = !!@short_name_rejected
+    def title_rejected? = !!@title_rejected
+    def account_code_rejected? = !!@account_code_rejected
+    def date_prefix_rejected? = !!@date_prefix_rejected
+
+    def to_s
+      super.to_s + ': ' +
+        {
+          account_code:    account_code,
+          debit_or_credit: debit_or_credit,
+          title:           title,
+        }.to_s
+    end
+
+    # Legacy serialization methods kept temporarily until Step 5 replaces them.
+    def to_h
+      {
+        title:           title,
+        account_code:    account_code,
+        debit_or_credit: debit_or_credit,
+        doc_type:        doc_type,
+        entries:         entries,
+      }
+    end
+
+    def to_json(*) = to_h.to_json(*)
+    def to_yaml = to_h.to_yaml
+
+    def ==(other)
+      other.is_a?(Journal) &&
+        doc_type        == other.doc_type        &&
+        text_file_name  == other.text_file_name  &&
+        title           == other.title           &&
+        short_name      == other.short_name      &&
+        account_code    == other.account_code    &&
+        debit_or_credit == other.debit_or_credit &&
+        items           == other.items
+    end
+    alias eql? ==
+
+    def hash
+      [self.class, doc_type, text_file_name, title, short_name, account_code, debit_or_credit, items].hash
+    end
+
+    private def validate_doc_type(value)
+      unless DOC_TYPES.include?(value)
+        raise Error, "Invalid journal doc_type #{value.inspect}. Must be one of: #{DOC_TYPES.join(', ')}."
+      end
+    end
+
+    private def validate_single_line_string(value, field_name)
+      unless value.is_a?(String) && !value.strip.empty? && !/[\r\n]/.match?(value)
+        raise Error, "Journal #{field_name} must be a non-empty single-line String."
+      end
+
+      value.dup.freeze
+    end
+
+    private def validate_short_name(value)
+      unless value.is_a?(String) && PERMITTED_SHORT_NAME_REGEX.match?(value)
+        raise Error, "Journal short_name #{value.inspect} must start with a word character and contain " \
+          'only letters, digits, underscores, hyphens, and periods.'
+      end
+
+      value.dup.freeze
+    end
+
+    private def validate_account_header(code, side)
+      if general_journal?
+        unless code.nil?
+          raise Error, "General journal cannot have an account_code (#{code.inspect})."
+        end
+        unless side.nil?
+          raise Error, "General journal cannot have a debit_or_credit (#{side.inspect})."
+        end
+      else
+        unless code.is_a?(String) && !code.empty? && /\A\S+\z/.match?(code)
+          raise Error, "Regular journal requires a non-empty account_code (got #{code.inspect})."
+        end
+        unless VALID_DEBIT_OR_CREDIT.include?(side)
+          raise Error, "Regular journal debit_or_credit #{side.inspect} must be :debit or :credit."
+        end
+      end
+    end
+
+    private def validate_items(value)
+      unless value.is_a?(Array) && value.all? { |item| item.is_a?(JournalEntry) || item.is_a?(TextBlock) }
+        raise Error, 'Journal items must be an Array of JournalEntry or TextBlock.'
+      end
+
+      value.grep(JournalEntry).each do |entry|
+        if general_journal? && entry.regular?
+          raise Error, 'General journal entry cannot have a total.'
+        elsif !general_journal? && entry.general?
+          raise Error, 'Regular journal entry must have a total.'
+        end
+      end
+
+      value.dup.freeze
+    end
+
+    # Temporary Step-2 line parser; Step 3 extracts this into IO::Text::JournalParser.
+    private def initialize_from_lines(chart_of_accounts, input_lines, filespec: nil, error_collector: nil)
       collector = error_collector || ErrorCollector.new
       @chart_of_accounts = chart_of_accounts
       @filespec = filespec
-      @entries = []
+      @text_file_name = filespec ? File.basename(filespec).freeze : nil
+      @items = []
       @date_prefix = ''
-      @reported_once = [] # the members of ERRORS_REPORTED_ONCE that have been reported
+      @reported_once = []
+      @pending_entry = nil
       input_lines.each_with_index do |line, linenum|
         context = JournalEntryContext.new(self, linenum + 1, line)
         collector.collect { parse_line(context) }
       end
+      flush_pending_entry
+      @text_file_name ||= (@short_name && !@short_name.empty?) ? "#{@short_name}.txt".freeze : nil
+      @items.freeze
       collector.raise_if_any unless error_collector
     end
 
-    # Whether the short name, or the directive intended to set it, has been reported as an error,
-    # and so needs no more validation.
-    def short_name_rejected? = !!@short_name_rejected
+    private def flush_pending_entry
+      return unless @pending_entry
 
-    # Whether a directive intended to set the title or account code has been reported as an error,
-    # so that if there is no other, the value should not also be reported as missing.
-    def title_rejected? = !!@title_rejected
-    def account_code_rejected? = !!@account_code_rejected
+      @items << JournalEntry.new(
+        date:        @pending_entry[:date],
+        total:       @pending_entry[:total],
+        lines:       @pending_entry[:lines],
+        description: @pending_entry[:description],
+        receipts:    @pending_entry[:receipts]
+      )
+      @pending_entry = nil
+    end
 
-    # Whether the date prefix now in effect has been reported as an error, so that dates using it cannot be checked.
-    def date_prefix_rejected? = !!@date_prefix_rejected
-
-    def parse_line(journal_entry_context)
+    private def parse_line(journal_entry_context)
       line = journal_entry_context.line
       stripped = line.strip
       file_fragment = filespec ? " in '#{filespec}'" : ''
@@ -148,12 +328,9 @@ module RockBooks
           raise AccountNotFoundError.new(@account_code, journal_entry_context)
         end
 
-        # if debit or credit has not yet been specified, inherit the setting from the account:
-        # (the account is absent from the chart if its line there was in error)
         if chart_of_accounts.include?(@account_code)
           @debit_or_credit ||= chart_of_accounts.debit_or_credit_for_code(@account_code)
         end
-
       when /^@title:/
         @title = stripped.split(/^@title:/, 2).last.strip
       when /^@short_name:/
@@ -169,7 +346,6 @@ module RockBooks
             'only letters, digits, underscores, hyphens, and periods.'))
         end
 
-        # Set even if in error, so that the name is not also reported as missing.
         unless @entry_found && @short_name
           @short_name = candidate
           @short_name_rejected = collector.errors.any?
@@ -205,14 +381,21 @@ module RockBooks
         # ignore empty line
       when /^#/
         # ignore comment line
-      when /^\d/  # a date/acct/amount line starting with a number
+      when /^\d/
+        flush_pending_entry
         @entry_found = true
-        @current_entry = nil # in case of error, so that description lines are not added to the previous entry
-        @current_entry = build_entry(journal_entry_context)
-        entries << @current_entry if @current_entry
-      else # Text line(s) to be attached to the most recently parsed transaction
+        entry = build_entry(journal_entry_context)
+        if entry
+          @pending_entry = {
+            date:        entry.date,
+            total:       entry.total,
+            lines:       entry.lines,
+            description: +'',
+            receipts:    [],
+          }
+        end
+      else
         unless @entry_found
-          # Report only the first such line, since the others are probably part of the same text.
           return if @orphan_text_reported
 
           @orphan_text_reported = true
@@ -220,13 +403,13 @@ module RockBooks
             "(line #{journal_entry_context.linenum}): #{line}"
         end
 
-        return unless @current_entry # the entry was in error, and has been reported
+        return unless @pending_entry
 
-        @current_entry.description << line << "\n"
+        @pending_entry[:description] << line << "\n"
 
         if /^Receipt:/.match?(stripped)
           receipt_spec = stripped.split(/^Receipt:/, 2).last.strip
-          @current_entry.receipts << receipt_spec unless receipt_spec.empty?
+          @pending_entry[:receipts] << receipt_spec unless receipt_spec.empty?
         end
       end
     rescue RockBooks::Error
@@ -236,7 +419,6 @@ module RockBooks
       raise
     end
 
-    # Given a directive in error, prevents its consequences from being reported as more errors.
     private def salvage_directive(directive)
       case directive
       when /\A@?short_name(?![\w.-])/i
@@ -250,8 +432,6 @@ module RockBooks
       end
     end
 
-    # If the directive, which is in error, was probably intended to be @date_prefix, uses its value, so that
-    # the date of every entry that depends on it is not also reported.
     private def adopt_if_date_prefix(directive)
       match = MISSPELLED_DATE_PREFIX_REGEX.match(directive)
       return unless match
@@ -260,7 +440,6 @@ module RockBooks
       @date_prefix_rejected = @date_prefix.empty? || !DATE_PREFIX_REGEX.match?(@date_prefix)
     end
 
-    # @return the entry, or nil if it could not be built only because of errors already reported
     private def build_entry(journal_entry_context)
       JournalEntryBuilder.new(journal_entry_context).build
     rescue Error => e
@@ -268,53 +447,6 @@ module RockBooks
       e.errors.each { |error| collector.add(error) unless @reported_once.include?(error.class) }
       @reported_once |= e.errors.map(&:class) & ERRORS_REPORTED_ONCE
       collector.raise_if_any
-    end
-
-    def acct_amounts
-      entries.each_with_object([]) { |entry, acct_amounts|  acct_amounts << entry.acct_amounts }.flatten
-    end
-
-    def totals_by_account
-      acct_amounts.each_with_object(Hash.new(ZERO)) { |aa, totals| totals[aa.code] += aa.amount }
-    end
-
-    def total_amount
-      AcctAmount.total_amount(acct_amounts)
-    end
-
-    def to_s
-      super.to_s + ': ' +
-        {
-          account_code:    account_code,
-          debit_or_credit: debit_or_credit,
-          title:           title,
-        }.to_s
-    end
-
-    def to_h
-      {
-        title:           title,
-        account_code:    account_code,
-        debit_or_credit: debit_or_credit,
-        doc_type:        doc_type,
-        date_prefix:     date_prefix,
-        entries:         entries,
-      }
-    end
-
-    def to_json(*) = to_h.to_json(*)
-    def to_yaml = to_h.to_yaml
-
-    def ==(other)
-      # excluding date_prefix from this test intentionally because it does not
-      # affect the parsed data.
-      short_name == other.short_name &&
-        account_code      == other.account_code        &&
-        chart_of_accounts == other.chart_of_accounts   &&
-        debit_or_credit   == other.debit_or_credit     &&
-        doc_type          == other.doc_type            &&
-        title             == other.title               &&
-        entries           == other.entries
     end
   end
 end

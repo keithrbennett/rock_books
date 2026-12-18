@@ -61,12 +61,34 @@ Ruby API below.
 
 #### Breaking Changes: Ruby API
 
-* **`BookSetReporter.new` defaults to HTML only:** `BookSetReporter.new` now
-  accepts an optional `formats:` keyword argument and writes HTML only when
-  `formats:` is omitted or `nil`. Library callers that want HTML, PDF, and text
-  must pass `formats: %w[html pdf txt]`. Invalid or empty `formats:` values
-  (including `[]`, `''`, and `:clear`) raise `RockBooks::FormatError` (a new
-  subclass of `RockBooks::Error`).
+* **`BookSetReporter.new` defaults to HTML only and takes `run_options:`:**
+  `BookSetReporter.new(book_set, run_options:, formats: nil, ...)` now requires
+  a `run_options:` keyword argument, since `BookSet` no longer holds CLI run
+  options. `BookSetReporter.all_reports(book_set, run_options:)` and
+  `BookSetReporter.generate(book_set, run_options:, ...)` replace
+  `BookSet#all_reports`. When `formats:` is omitted or `nil`, it writes HTML
+  only; library callers wanting HTML, PDF, and text must pass
+  `formats: %w[html pdf txt]`. Invalid or empty `formats:` values (including
+  `[]`, `''`, and `:clear`) raise `RockBooks::FormatError` (a new subclass of
+  `RockBooks::Error`).
+* **Pure immutable model classes:** `BookSet.new(chart_of_accounts:,
+  journals:)`, `ChartOfAccounts.new`, `Journal.new`, `JournalEntry.new`,
+  `AcctAmount`, `Account`, `AccountType`, `EntryLine`, `TextBlock`, and
+  `ExpandedEntry` are immutable value objects (`ChartOfAccounts` and `Journal`
+  instances are frozen; `BookSet` freezes its `journals` and caches sorted
+  expanded views lazily). `JournalEntry` now stores canonical input lines (and
+  `total` on regular journals) instead of pre-expanded `acct_amounts` and
+  `doc_short_name`; debit/credit postings are derived via
+  `Journal#expand_entry` / `Journal#expanded_entries` as `ExpandedEntry`
+  instances. `Journal#==` compares canonical document fields (including
+  `text_file_name` and `items`) and no longer compares `chart_of_accounts`.
+  `ReportContext.new` accepts an optional `extra_output_line:` keyword
+  defaulting to `RockBooks::DEFAULT_EXTRA_LINE_ENABLED`.
+* **Legacy Ruby-tagged YAML / JSON serialization removed:** old
+  `!ruby/struct:RockBooks::AcctAmount` and `JournalEntry` YAML dumps (including
+  pre-v0.13 Float dumps) are no longer loadable, `AcctAmount` is immutable, and
+  `Journal#to_h` no longer includes `date_prefix` or expanded `acct_amounts`
+  (to be replaced by the canonical JSON/YAML serializer).
 
 ### v0.13.0 (2026-12-16)
 

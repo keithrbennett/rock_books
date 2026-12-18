@@ -7,10 +7,11 @@ require_relative 'data/receipts_report_data'
 module RockBooks
   # Scoped to a single BookSetReporter#generate call so memoized data never leaks across runs.
   class ReportRun
-    attr_reader :book_set, :context, :output_dir, :formats
+    attr_reader :book_set, :run_options, :context, :output_dir, :formats
 
-    def initialize(book_set:, context:, output_dir:, formats:)
+    def initialize(book_set:, run_options:, context:, output_dir:, formats:)
       @book_set = book_set
+      @run_options = run_options
       @context = context
       @output_dir = output_dir
       @formats = formats
@@ -21,11 +22,11 @@ module RockBooks
     end
 
     def receipts_data
-      return nil unless book_set.receipts_enabled?
+      return nil unless RockBooks.receipts_enabled?(run_options)
 
       @receipts_data ||= ReceiptsReportData.new(
         all_entries: book_set.all_entries,
-        receipt_dir: book_set.run_options.receipt_dir
+        receipt_dir: run_options.receipt_dir
       ).fetch
     end
 

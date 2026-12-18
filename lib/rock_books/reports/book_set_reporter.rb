@@ -31,19 +31,36 @@ module RockBooks
   class BookSetReporter
     extend Forwardable
 
-    attr_reader :book_set, :context, :formats, :output_dir, :progress_bar
+    attr_reader :book_set, :run_options, :context, :formats, :output_dir, :progress_bar
 
     def_delegator :book_set, :all_entries
     def_delegator :book_set, :journals
     def_delegator :book_set, :chart_of_accounts
-    def_delegator :book_set, :run_options
-    def_delegator :book_set, :receipts_enabled?
 
-    def initialize(book_set, report_time: Time.now, version: VERSION, formats: nil)
+    def self.all_reports(book_set, run_options:, report_time: Time.now, version: VERSION)
+      new(book_set, run_options: run_options, report_time: report_time, version: version).get_all_report_data
+    end
+
+    def self.generate(book_set, run_options:, report_time: Time.now, version: VERSION, formats: nil)
+      new(book_set, run_options: run_options, report_time: report_time, version: version,
+        formats: formats).generate
+    end
+
+    def initialize(book_set, run_options:, report_time: Time.now, version: VERSION, formats: nil)
       @book_set = book_set
+      @run_options = run_options
       @output_dir = run_options.output_dir
-      @context = ReportContext.new(book_set, report_time: report_time, version: version)
+      @context = ReportContext.new(
+        book_set,
+        extra_output_line: run_options.extra_output_line,
+        report_time:       report_time,
+        version:           version
+      )
       @formats = (formats.nil? ? OutputFormats.resolve_default : OutputFormats.resolve(formats)).freeze
+    end
+
+    def receipts_enabled?
+      RockBooks.receipts_enabled?(run_options)
     end
 
     def format_names
@@ -52,7 +69,13 @@ module RockBooks
 
     # progress_bar is nil until generate is first called.
     def generate
-      run = ReportRun.new(book_set: book_set, context: context, output_dir: output_dir, formats: formats)
+      run = ReportRun.new(
+        book_set:    book_set,
+        run_options: run_options,
+        context:     context,
+        output_dir:  output_dir,
+        formats:     formats
+      )
       # A new bar for each run, so that generate can be called again after a failure
       # (a stopped bar draws nothing more).
       @progress_bar = TTY::ProgressBar.new('[:bar] :caption', total: total_steps)

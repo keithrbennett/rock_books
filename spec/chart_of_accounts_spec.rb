@@ -33,11 +33,11 @@ module RockBooks
       expect(sample_chart).to be_a(described_class)
     end
 
-    it 'takes filespec as a keyword, rejecting it positionally' do
+    it 'takes filespec as a keyword in from_lines, rejecting it positionally' do
       lines = sample_text.split("\n")
-      expect { described_class.new([], filespec: 'chart.txt') }
+      expect { described_class.from_lines([], filespec: 'chart.txt') }
         .to raise_error(RockBooks::Error, /in 'chart\.txt' lacks required fields/)
-      expect { described_class.new(lines, 'chart.txt') }.to raise_error(ArgumentError)
+      expect { described_class.from_lines(lines, 'chart.txt') }.to raise_error(ArgumentError)
     end
 
     it 'reports all errors, without reporting what the lines in error define as missing' do

@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../documents/journal_entry'
 require_relative '../../types/acct_amount'
+require_relative '../../types/expanded_entry'
 
 module RockBooks
   class JournalData
@@ -14,14 +14,14 @@ module RockBooks
     end
 
     def entries
-      journal.entries
+      journal.expanded_entries
     end
 
     def fetch
-      totals = AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(entries))
+      totals = AcctAmount.aggregate_amounts_by_account(ExpandedEntry.entries_acct_amounts(entries))
       {
         code:              journal.account_code,
-        name:              journal.chart_of_accounts.name_for_code(journal.account_code),
+        name:              context.chart_of_accounts.name_for_code(journal.account_code),
         title:             journal.title,
         short_name:        journal.short_name,
         doc_type:          journal.doc_type,

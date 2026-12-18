@@ -17,39 +17,53 @@ module RockBooks
     end
 
     it 'parses account tokens correctly with only account number' do
-      expected = [
-        AcctAmount.new(test_date, '101', -7.89),
-        AcctAmount.new(test_date, '701', 7.89),
-      ]
       builder = create_journal_entry_builder("#{test_date}  7.89  701")
       actual = builder.build
 
-      expect(actual.acct_amounts[0]).to eq(expected[0])
-      expect(actual.acct_amounts[1]).to eq(expected[1])
-      expect(actual.acct_amounts).to eq(expected)
+      expect(actual).to eq(
+        JournalEntry.new(
+          date:  test_date,
+          total: '7.89',
+          lines: [EntryLine.new(account_code: '701', amount: '7.89')]
+        )
+      )
+      expanded = builder.journal.expand_entry(actual)
+      expect(expanded.acct_amounts).to eq([
+        AcctAmount.new(test_date, '101', -7.89),
+        AcctAmount.new(test_date, '701', 7.89),
+      ])
     end
 
     it 'parses account tokens correctly with pairs' do
-      expected = [
+      builder = create_journal_entry_builder("#{test_date}  3.75  701  1.25  702  2.50")
+      actual = builder.build
+
+      expect(actual).to eq(
+        JournalEntry.new(
+          date:  test_date,
+          total: '3.75',
+          lines: [
+            EntryLine.new(account_code: '701', amount: '1.25'),
+            EntryLine.new(account_code: '702', amount: '2.50'),
+          ]
+        )
+      )
+      expect(builder.journal.expand_entry(actual).acct_amounts).to eq([
         AcctAmount.new(test_date, '101', -3.75),
         AcctAmount.new(test_date, '701', 1.25),
         AcctAmount.new(test_date, '702', 2.50),
-      ]
-      builder = create_journal_entry_builder("#{test_date}  3.75  701  1.25  702  2.50")
-      actual = builder.build.acct_amounts
-
-      expect(actual).to eq(expected)
+      ])
     end
 
     it 'raises an error when an even number of tokens greater than 0 is passed' do
       builder = create_journal_entry_builder("#{test_date}  7.89  701  7.89  702")
-      expect { builder.build.acct_amounts }.to raise_error(IncorrectSequenceError)
+      expect { builder.build }.to raise_error(IncorrectSequenceError)
     end
 
     it 'parses a general journal' do
       gj_filespec = File.join(File.dirname(__FILE__), 'samples', 'general_journal.txt')
       general_journal = Journal.from_file(Samples.chart_of_accounts, gj_filespec)
-      acct_amounts = general_journal.entries.first.acct_amounts
+      acct_amounts = general_journal.expanded_entries.first.acct_amounts
       expect(acct_amounts.map(&:code)).to eq(%w[101 141 142 201 301])
       expect(acct_amounts.map(&:amount)).to eq([1000.00, 2500.00, -500.00, -800.00, -2200.00])
     end
@@ -99,12 +113,12 @@ module RockBooks
         '@end_date: 2018-12-31', 'ck A Checking', 'supplies E Supplies']
       %w[supplies supplis new_code].each do |code|
         journal_text = "@account_code: ck\n2018-05-01 #{code} 5\n"
-        expect { Journal.from_string(ChartOfAccounts.new(chart_lines), journal_text) }
+        expect { Journal.from_string(ChartOfAccounts.from_lines(chart_lines), journal_text) }
           .to raise_error(Error, /Total amount is missing before account '#{code}'/), code
       end
 
       # with no valid accounts at all
-      chart = ChartOfAccounts.new(chart_lines[0..-3], error_collector: ErrorCollector.new)
+      chart = ChartOfAccounts.from_lines(chart_lines[0..-3], error_collector: ErrorCollector.new)
       expect { Journal.from_string(chart, "@account_code: ck\n2018-05-01 supplies 1.00\n") }
         .to raise_error(Error, /\ATotal amount is missing before account 'supplies'/)
     end
@@ -112,7 +126,7 @@ module RockBooks
     it 'reports an omitted total when the chart line of the account is in error' do
       chart_lines = ['@doc_type: chart_of_accounts', '@title: T', '@entity: E', '@start_date: 2018-01-01',
         '@end_date: 2018-12-31', '101 A Checking', '701 Z Office']
-      chart = ChartOfAccounts.new(chart_lines, error_collector: ErrorCollector.new)
+      chart = ChartOfAccounts.from_lines(chart_lines, error_collector: ErrorCollector.new)
       expect { Journal.from_string(chart, "@account_code: 101\n2018-05-01 701 1.00\n") }
         .to raise_error(Error, /\ATotal amount is missing before account '701'/)
     end
@@ -139,7 +153,7 @@ module RockBooks
         builder = create_journal_entry_builder("#{test_date}  #{amount}  701")
         expect { builder.build }.to raise_error(RockBooks::Error, /Amount conversion/), amount
       end
-      expect(create_journal_entry_builder("#{test_date}  +5.00  701").build.acct_amounts.last.amount)
+      expect(create_journal_entry_builder("#{test_date}  +5.00  701").build.lines.last.amount)
         .to eq(BigDecimal('5'))
 
       sub_cent_builder = create_journal_entry_builder("#{test_date}  1.005  701")
@@ -147,7 +161,7 @@ module RockBooks
         .to raise_error(RockBooks::Error, /Amount '1\.005' has more than 2 decimal places/)
 
       trailing_zero_builder = create_journal_entry_builder("#{test_date}  1.250  701")
-      trailing_zero_amounts = trailing_zero_builder.build.acct_amounts.map { |aa| aa.amount.abs }
+      trailing_zero_amounts = trailing_zero_builder.build.lines.map { |entry_line| entry_line.amount.abs }
       expect(trailing_zero_amounts).to all(eq(BigDecimal('1.25')))
 
       nan_builder = create_journal_entry_builder("#{test_date}  NaN  701")

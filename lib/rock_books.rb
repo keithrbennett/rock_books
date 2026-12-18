@@ -3,3 +3,4 @@
 require_relative 'rock_books/constants'
 require_relative 'rock_books/version'
 require_relative 'rock_books/helpers/book_set_loader'
+require_relative 'rock_books/reports/book_set_reporter'

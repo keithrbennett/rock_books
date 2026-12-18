@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../documents/journal_entry'
+require_relative '../../types/expanded_entry'
 
 module RockBooks
   class MultidocTxnReportData
@@ -29,7 +29,7 @@ module RockBooks
     # From the date-ordered entries for both sort orders, so that the totals hash
     # has the same key order in the by-date and by-amount report data.
     private def fetch_totals
-      AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(context.all_entries))
+      AcctAmount.aggregate_amounts_by_account(ExpandedEntry.entries_acct_amounts(context.all_entries))
     end
   end
 end

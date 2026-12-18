@@ -40,6 +40,7 @@ Dir.chdir(sample_dir) do
   book_set = RockBooks::BookSetLoader.load(run_options)
   RockBooks::BookSetReporter.new(
     book_set,
+    run_options: run_options,
     report_time: SAMPLE_REPORT_TIME,
     version:     SAMPLE_REPORT_VERSION,
     formats:     %w[html pdf txt]

@@ -17,7 +17,9 @@ RSpec.describe RockBooks::ChartOfAccountsReport do
       ck A Checking
       cc L Visa Card
     CHART
-    context = RockBooks::ReportContext.new(RockBooks::BookSet.new(OpenStruct.new, chart, []))
+    context = RockBooks::ReportContext.new(
+      RockBooks::BookSet.new(chart_of_accounts: chart, journals: [])
+    )
     data = { title: chart.title, accounts: chart.accounts }
 
     report = described_class.new(data: data, context: context).generate

@@ -279,7 +279,8 @@ RSpec.describe RockBooks::CommandLineInterface do
         fake_reporter = instance_double(RockBooks::BookSetReporter, generate: nil)
         allow(RockBooks::BookSetReporter).to receive(:new).and_return(fake_reporter)
         expect { cli.cmd_w }.to output(/Only html was written/).to_stderr
-        expect(RockBooks::BookSetReporter).to have_received(:new).with(anything, formats: nil)
+        expect(RockBooks::BookSetReporter)
+          .to have_received(:new).with(anything, run_options: anything, formats: nil)
       end
     end
 
@@ -305,8 +306,11 @@ RSpec.describe RockBooks::CommandLineInterface do
           expect(err).to eq("#{RockBooks::OutputFormats.default_hint(mode: :cli)}\n")
 
           # BookSetReporter itself prints no hint.
-          book_set = RockBooks::BookSetLoader.load(build_options(output_dir: out_dir, do_receipts: false))
-          reporter_err = capture_stderr_with_tempfile { RockBooks::BookSetReporter.new(book_set).generate }
+          reporter_opts = build_options(output_dir: out_dir, do_receipts: false)
+          book_set = RockBooks::BookSetLoader.load(reporter_opts)
+          reporter_err = capture_stderr_with_tempfile do
+            RockBooks::BookSetReporter.new(book_set, run_options: reporter_opts).generate
+          end
           expect(reporter_err).to be_empty
 
           # Explicit -f html or -f pdf prints no hint.

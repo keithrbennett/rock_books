@@ -100,7 +100,7 @@ RSpec.describe RockBooks do
           "@doc_type: chart_of_accounts\\n@title: T\\n@entity: E\\n@start_date: 2018-01-01\\n@end_date: 2018-12-31\\n" \\
           "ck A Checking\\nsupplies E Supplies\\n")
         journal = RockBooks::Journal.from_string(chart, "@account_code: ck\\n2018-05-01 12.34 supplies\\n")
-        print journal.entries.first.acct_amounts.last.amount.to_s('F'), ' ', Gem.loaded_specs['bigdecimal'].version
+        print journal.expanded_entries.first.acct_amounts.last.amount.to_s('F'), ' ', Gem.loaded_specs['bigdecimal'].version
       RUBY
     end
 

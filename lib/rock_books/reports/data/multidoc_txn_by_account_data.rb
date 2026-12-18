@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../../constants'
-require_relative '../../documents/journal_entry'
+require_relative '../../types/expanded_entry'
 require_relative '../helpers/text_report_helper'
 
 module RockBooks
@@ -17,7 +17,9 @@ module RockBooks
 
     def fetch
       all_journal_entries = context.all_entries
-      totals = AcctAmount.aggregate_amounts_by_account(JournalEntry.entries_acct_amounts(all_journal_entries))
+      totals = AcctAmount.aggregate_amounts_by_account(
+        ExpandedEntry.entries_acct_amounts(all_journal_entries)
+      )
       {
         journals:      context.journals,
         entries:       all_journal_entries,
@@ -31,8 +33,8 @@ module RockBooks
     private def fetch_acct_sections(all_journal_entries)
       context.chart_of_accounts.accounts.map do |account|
         code = account.code
-        acct_entries = JournalEntry.entries_containing_account_code(all_journal_entries, code)
-        total = JournalEntry.total_for_code(acct_entries, code)
+        acct_entries = ExpandedEntry.entries_containing_account_code(all_journal_entries, code)
+        total = ExpandedEntry.total_for_code(acct_entries, code)
         {
           code:    code,
           entries: acct_entries,

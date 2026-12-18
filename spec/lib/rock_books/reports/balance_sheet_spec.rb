@@ -21,7 +21,7 @@ RSpec.describe RockBooks::BalanceSheet do
   end
 
   let(:context) do
-    book_set = RockBooks::BookSet.new(OpenStruct.new(extra_output_line: true), chart, [])
+    book_set = RockBooks::BookSet.new(chart_of_accounts: chart, journals: [])
     RockBooks::ReportContext.new(book_set)
   end
 

@@ -4,34 +4,30 @@ require 'spec_helper'
 require_relative '../../../../lib/rock_books/filters/journal_entry_filters'
 require_relative '../../../../lib/rock_books/documents/journal_entry'
 require_relative '../../../../lib/rock_books/types/acct_amount'
+require_relative '../../../../lib/rock_books/types/entry_line'
+require_relative '../../../../lib/rock_books/types/expanded_entry'
 
 RSpec.describe RockBooks::JournalEntryFilters do
-  let(:e1) do
-    RockBooks::JournalEntry.new(
-      date:           Date.iso8601('2020-01-15'),
-      acct_amounts:   [RockBooks::AcctAmount.new(Date.iso8601('2020-01-15'), 'ck', -50.0),
-        RockBooks::AcctAmount.new(Date.iso8601('2020-01-15'), 'supplies', 50.0)],
-      doc_short_name: 'ck'
+  def build_expanded_entry(date_str, doc_short_name, account_code, amount_str)
+    date = Date.iso8601(date_str)
+    entry = RockBooks::JournalEntry.new(
+      date:  date,
+      total: amount_str,
+      lines: [RockBooks::EntryLine.new(account_code: account_code, amount: amount_str)]
+    )
+    RockBooks::ExpandedEntry.new(
+      entry:          entry,
+      doc_short_name: doc_short_name,
+      acct_amounts:   [
+        RockBooks::AcctAmount.new(date, doc_short_name, -BigDecimal(amount_str)),
+        RockBooks::AcctAmount.new(date, account_code, BigDecimal(amount_str)),
+      ]
     )
   end
 
-  let(:e2) do
-    RockBooks::JournalEntry.new(
-      date:           Date.iso8601('2020-06-20'),
-      acct_amounts:   [RockBooks::AcctAmount.new(Date.iso8601('2020-06-20'), 'ck', -100.0),
-        RockBooks::AcctAmount.new(Date.iso8601('2020-06-20'), 'rent', 100.0)],
-      doc_short_name: 'ck'
-    )
-  end
-
-  let(:e3) do
-    RockBooks::JournalEntry.new(
-      date:           Date.iso8601('2021-01-15'),
-      acct_amounts:   [RockBooks::AcctAmount.new(Date.iso8601('2021-01-15'), 'visa', -25.0),
-        RockBooks::AcctAmount.new(Date.iso8601('2021-01-15'), 'supplies', 25.0)],
-      doc_short_name: 'visa'
-    )
-  end
+  let(:e1) { build_expanded_entry('2020-01-15', 'ck', 'supplies', '50.00') }
+  let(:e2) { build_expanded_entry('2020-06-20', 'ck', 'rent', '100.00') }
+  let(:e3) { build_expanded_entry('2021-01-15', 'visa', 'supplies', '25.00') }
 
   let(:entries) { [e1, e2, e3] }
 

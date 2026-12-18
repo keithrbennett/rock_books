@@ -21,7 +21,7 @@ module RockBooks
         content = IndexHtmlPage.new(
           context:     run.context,
           metadata:    metadata_comment(run.report_metadata('index.html')),
-          run_options: run.book_set.run_options,
+          run_options: run.run_options,
           formats:     run.formats
         ).generate
         OutputFile.new(path: path, content: content)

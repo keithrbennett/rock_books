@@ -6,6 +6,7 @@ require 'ostruct'
 require_relative '../constants'
 require_relative '../errors/error'
 require_relative '../errors/format_error'
+require_relative '../reports/book_set_reporter'
 require_relative '../reports/helpers/text_report_helper'
 require_relative '../reports/output_formats'
 require_relative '../helpers/book_set_loader'
@@ -217,7 +218,7 @@ module RockBooks
         raise Error, "Option 'all_reports' is only available in shell mode. Try 'write_reports'."
       end
 
-      os = OpenStruct.new(book_set.all_reports)
+      os = OpenStruct.new(BookSetReporter.all_reports(book_set, run_options: run_options))
 
       # add hash methods for convenience
       def os.keys = to_h.keys
@@ -247,7 +248,7 @@ module RockBooks
     def cmd_w(*args)
       formats = resolve_w_formats(args)
       used_default = args.empty? && startup_formats.nil?
-      BookSetReporter.new(book_set, formats: formats).generate
+      BookSetReporter.new(book_set, run_options: run_options, formats: formats).generate
       print_default_format_hint if used_default
       nil
     rescue FormatError => e

@@ -5,6 +5,7 @@ require 'tmpdir'
 require 'fileutils'
 require 'ostruct'
 require_relative '../../../../lib/rock_books/helpers/book_set_loader'
+require_relative '../../../../lib/rock_books/reports/book_set_reporter'
 
 RSpec.describe RockBooks::BookSetLoader do
   let(:sample_input_dir)   do
@@ -22,19 +23,19 @@ RSpec.describe RockBooks::BookSetLoader do
     )
   end
 
-  it 'loads a valid book set and supports BookSet queries and all_reports' do
+  it 'loads a valid book set and supports BookSet queries and BookSetReporter.all_reports' do
     Dir.mktmpdir do |out_dir|
       opts = build_run_options(input_dir: sample_input_dir, output_dir: out_dir)
       book_set = described_class.load(opts)
 
       expect(book_set).to be_a(RockBooks::BookSet)
+      expect(described_class.load(sample_input_dir)).to eq(book_set)
       expect(book_set.chart_of_accounts.entity).to eq('XYZ Consulting, Inc.')
       expect(book_set.jnames).to contain_exactly('ck.hsbc.disb', 'general', 'hsbc_visa')
       expect(book_set.all_entries).not_to be_empty
       expect(book_set.all_acct_amounts).not_to be_empty
-      expect(book_set.extra_output_line).to be true
 
-      reports = book_set.all_reports
+      reports = RockBooks::BookSetReporter.all_reports(book_set, run_options: opts)
       expect(reports.keys).to contain_exactly(:bs_is, :chart_of_accounts, :journals, :txn_reports,
         :single_accounts, :receipts)
     end
@@ -42,18 +43,19 @@ RSpec.describe RockBooks::BookSetLoader do
 
   it 'sorts the entries once per order, sharing frozen arrays with the report data' do
     Dir.mktmpdir do |out_dir|
-      book_set = described_class.load(build_run_options(input_dir: sample_input_dir, output_dir: out_dir))
-      allow(RockBooks::JournalEntry).to receive(:sorted_by_date).and_call_original
-      allow(RockBooks::JournalEntry).to receive(:sorted_by_amount_descending).and_call_original
+      opts = build_run_options(input_dir: sample_input_dir, output_dir: out_dir)
+      book_set = described_class.load(opts)
+      allow(RockBooks::ExpandedEntry).to receive(:sorted_by_date).and_call_original
+      allow(RockBooks::ExpandedEntry).to receive(:sorted_by_amount_descending).and_call_original
 
       expect(book_set.all_entries).to be_frozen
       expect(book_set.all_entries_by_amount).to be_frozen
       expect(book_set.all_entries_by_amount).to match_array(book_set.all_entries)
       expect(book_set.all_acct_amounts).not_to be_empty
-      reports = book_set.all_reports
+      reports = RockBooks::BookSetReporter.all_reports(book_set, run_options: opts)
 
-      expect(RockBooks::JournalEntry).to have_received(:sorted_by_date).once
-      expect(RockBooks::JournalEntry).to have_received(:sorted_by_amount_descending).once
+      expect(RockBooks::ExpandedEntry).to have_received(:sorted_by_date).once
+      expect(RockBooks::ExpandedEntry).to have_received(:sorted_by_amount_descending).once
       by_date = reports[:txn_reports][:by_date]
       by_amount = reports[:txn_reports][:by_amount]
       expect(by_date[:entries]).to equal(book_set.all_entries)

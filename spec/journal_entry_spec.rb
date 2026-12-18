@@ -5,73 +5,106 @@ require 'rspec'
 require_relative 'samples'
 require_relative '../lib/rock_books/documents/journal'
 require_relative '../lib/rock_books/documents/journal_entry'
+require_relative '../lib/rock_books/types/entry_line'
+require_relative '../lib/rock_books/types/expanded_entry'
 
 module RockBooks
   RSpec.describe RockBooks::JournalEntry do
-    let(:general_journal) do
-      gj_filespec = File.join(File.dirname(__FILE__), 'samples', 'general_journal.txt')
-      Journal.from_file(Samples.chart_of_accounts, gj_filespec)
+    let(:date) { Date.iso8601('2018-05-01') }
+    let(:line1) { EntryLine.new(account_code: 'supplies', amount: '25.00') }
+    let(:line2) { EntryLine.new(account_code: 'ship.exp', amount: '10.00') }
+
+    it 'is immutable and stores regular journal entries with total, lines, description, and receipts' do
+      desc = +'Office supplies'
+      receipt = +'05/staples.pdf'
+      entry = described_class.new(
+        date:        date,
+        total:       '35.00',
+        lines:       [line1, line2],
+        description: desc,
+        receipts:    [receipt]
+      )
+      desc << ' mutated'
+      receipt << '.mutated'
+
+      expect(entry).to be_frozen
+      expect(entry.date).to eq(date)
+      expect(entry.total).to eql(BigDecimal('35.00'))
+      expect(entry.lines).to eq([line1, line2])
+      expect(entry.lines).to be_frozen
+      expect(entry.description).to eq('Office supplies')
+      expect(entry.description).to be_frozen
+      expect(entry.receipts).to eq(['05/staples.pdf'])
+      expect(entry.receipts).to be_frozen
+      expect(entry.receipts.first).to be_frozen
+      expect(entry.line_total).to eql(BigDecimal('35.00'))
+      expect(entry).to be_regular
+      expect(entry).not_to be_general
+      expect(entry).to be_split
+      expect(entry.description_lines).to eq(['Office supplies'])
+      expect(entry.description_with_receipts).to eq("Office supplies\nReceipt: 05/staples.pdf\n")
     end
 
-    it 'provides the correct values for total_amount and balanced? when zero' do
-      journal_entry = general_journal.entries.first
-      acct_amounts = journal_entry.acct_amounts
-      expect(acct_amounts.map(&:amount)).to eq([1000.00, 2500.00, -500.00, -800.00, -2200.00])
-      expect(journal_entry.total_amount).to eq(0)
-      expect(journal_entry.balanced?).to be(true)
+    it 'stores general journal entries with nil total and omits absent optional fields in to_h' do
+      general = described_class.new(
+        date:  date,
+        lines: [
+          EntryLine.new(account_code: 'tr.airfare', amount: '300.00'),
+          EntryLine.new(account_code: 'loan.to.sh', amount: '-300.00'),
+        ]
+      )
+      expect(general).to be_general
+      expect(general).not_to be_regular
+      expect(general.total).to be_nil
+      expect(general.line_total).to eql(ZERO)
+      expect(general.description).to eq('')
+      expect(general.receipts).to eq([])
+      expect(general.description_lines).to eq([])
+      expect(general.description_with_receipts).to eq('')
+      expect(general.to_h).to eq(
+        'date'  => '2018-05-01',
+        'lines' => [
+          { 'account_code' => 'tr.airfare', 'amount' => '300.00' },
+          { 'account_code' => 'loan.to.sh', 'amount' => '-300.00' },
+        ]
+      )
+      expect(general.to_h.keys).to eq(%w[date lines])
     end
 
-
-    it 'provides the correct values for total_amount and balanced? when NOT zero' do
-      journal_entry = general_journal.entries.first
-      acct_amounts = journal_entry.acct_amounts
-      acct_amounts.first.amount = 1001.00  # from 1000.00
-      expect(acct_amounts.map(&:amount)).to eq([1001.00, 2500.00, -500.00, -800.00, -2200.00])
-      expect(journal_entry.total_amount).to eq(1.00)
-      expect(journal_entry.balanced?).to be(false)
+    it 'serializes regular entries to a canonical hash in key order' do
+      entry = described_class.new(
+        date:        date,
+        total:       '25.00',
+        lines:       [line1],
+        description: 'Supplies',
+        receipts:    ['05/r.pdf']
+      )
+      expect(entry.to_h).to eq(
+        'date'        => '2018-05-01',
+        'total'       => '25.00',
+        'lines'       => [{ 'account_code' => 'supplies', 'amount' => '25.00' }],
+        'description' => 'Supplies',
+        'receipts'    => ['05/r.pdf']
+      )
+      expect(entry.to_h.keys).to eq(%w[date total lines description receipts])
+      expect(entry).not_to be_split
     end
 
-    it 'supports entry queries, totals, and sorting by amount and date' do
-      d1 = Date.iso8601('2018-05-10')
-      d2 = Date.iso8601('2018-05-05')
-      e1 = described_class.new(date: d1, doc_short_name: 'ck',
-        acct_amounts: [AcctAmount.new(d1, 'ck', -50.0), AcctAmount.new(d1, 'rent', 50.0)])
-      e2 = described_class.new(date: d2, doc_short_name: 'ck',
-        acct_amounts: [AcctAmount.new(d2, 'ck', -200.0), AcctAmount.new(d2, 'supplies', 200.0)])
-      entries = [e1, e2]
-
-      expect(described_class.entries_acct_amounts(entries).size).to eq(4)
-      expect(described_class.entries_containing_account_code(entries, 'rent')).to eq([e1])
-      expect(described_class.total_for_code(entries, 'ck')).to eq(-250.0)
-      expect(e1.total_absolute_value).to eq(50.0)
-      expect(e1.contains_account?('rent')).to be true
-      expect(e1.contains_account?('supplies')).to be false
-
-      expect(described_class.sorted_by_amount_descending(entries)).to eq([e2, e1])
-      expect(described_class.sorted_by_date(entries)).to eq([e2, e1])
-      expect(entries).to eq([e1, e2]) # not modified
-    end
-
-    it 'takes keyword arguments, requiring only date' do
-      date = Date.iso8601('2018-05-01')
-      entry = described_class.new(date: date)
-
-      expect(entry.to_a).to eq([date, [], nil, '', []])
-      expect { described_class.new(date) }.to raise_error(ArgumentError)
-      expect { described_class[date] }.to raise_error(ArgumentError)
-      expect(described_class[date: date]).to eq(entry)
-      expect { described_class.new(doc_short_name: 'ck') }
-        .to raise_error(ArgumentError, /missing keyword: :date/)
-    end
-
-    it 'stores receipts: and description: without the arguments before them' do
-      date = Date.iso8601('2018-05-01')
-      entry = described_class.new(date: date, receipts: ['r.pdf'], description: "Lunch\n")
-
-      expect(entry.receipts).to eq(['r.pdf'])
-      expect(entry.description).to eq("Lunch\n")
-      expect(entry.acct_amounts).to eq([])
-      expect(entry.doc_short_name).to be_nil
+    it 'validates date, total, lines, description, and receipts' do
+      expect { described_class.new(date: '2018-05-01', lines: [line1]) }
+        .to raise_error(Error, /date must be a Date/)
+      expect { described_class.new(date: date, lines: []) }
+        .to raise_error(Error, /at least one EntryLine/)
+      expect { described_class.new(date: date, lines: ['not a line']) }
+        .to raise_error(Error, /at least one EntryLine/)
+      expect { described_class.new(date: date, total: 1.5, lines: [line1]) }
+        .to raise_error(Error, /cannot be a Float/)
+      expect { described_class.new(date: date, total: '1.005', lines: [line1]) }
+        .to raise_error(Error, /more than 2 decimal places/)
+      expect { described_class.new(date: date, lines: [line1], description: nil) }
+        .to raise_error(Error, /description must be a String/)
+      expect { described_class.new(date: date, lines: [line1], receipts: ['']) }
+        .to raise_error(Error, /receipts must be an Array of non-empty Strings/)
     end
   end
 end

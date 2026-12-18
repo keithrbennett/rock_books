@@ -3,7 +3,7 @@
 require_relative '../../constants'
 require_relative 'bs_is_section_data'
 require_relative '../../filters/journal_entry_filters'
-require_relative '../../documents/journal_entry'
+require_relative '../../types/expanded_entry'
 require_relative '../report_context'
 
 module RockBooks
@@ -16,7 +16,7 @@ module RockBooks
       @end_date = context.chart_of_accounts.end_date
       filter = JournalEntryFilters.date_on_or_before(end_date)
       entries = context.all_entries.select { |entry| filter.(entry) }
-      acct_amounts = JournalEntry.entries_acct_amounts(entries)
+      acct_amounts = ExpandedEntry.entries_acct_amounts(entries)
       # Frozen because the memoized section data is derived from it.
       @journals_acct_totals = AcctAmount.aggregate_amounts_by_account(acct_amounts).freeze
     end

@@ -4,39 +4,19 @@ require 'json'
 require_relative '../constants'
 
 module RockBooks
-  # This class represents an account code and an amount.
-  # Journal entries will have multiple instances of these.
-  AcctAmount = Struct.new(:date, :code, :amount) do
-    # Accepts positional or keyword arguments like a plain Struct, then coerces the amount.
-    def initialize(...)
-      super
-      self[:amount] = amount
+  # Represents one computed debit/credit posting (date, account code, signed BigDecimal amount).
+  # Derived from a Journal and JournalEntry via Journal#expand_entry.
+  AcctAmount = Data.define(:date, :code, :amount)
+  class AcctAmount
+    def initialize(date: nil, code: nil, amount: nil)
+      coerced_amount = amount.nil? ? nil : RockBooks.to_decimal(amount)
+      frozen_code = code.is_a?(String) ? code.dup.freeze : code
+      super(date: date, code: frozen_code, amount: coerced_amount)
     end
 
-    # Coerce amount assignments made via Struct#[]= (by name or index) so they cannot bypass conversion.
-    def []=(key, value)
-      value = RockBooks.to_decimal(value) if !value.nil? && amount_key?(key)
-      super
-    end
-
-    def amount=(value)
-      self[:amount] = value
-    end
-
-    # Amounts are emitted as exact decimal strings (e.g. "12.34") rather than JSON numbers,
-    # which consumers would typically parse as binary floats. All other members are emitted as is.
+    # Legacy JSON helper kept until Step 5 replaces legacy serialization.
     def to_json(*)
       to_h.merge(amount: amount && RockBooks.format_amount(amount)).to_json(*)
-    end
-
-    # True if key refers to the :amount member by name or by (possibly negative) index.
-    # Struct#[]= converts any index with to_int (e.g. 2.0), so the same conversion is done here.
-    # Derived from members so it stays correct if members are added or reordered.
-    private def amount_key?(key)
-      case key
-      when Symbol, String then key.to_sym == :amount
-      else key.respond_to?(:to_int) && members[key.to_int] == :amount
-      end
     end
 
     def self.total_amount(acct_amounts)

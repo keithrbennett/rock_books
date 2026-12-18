@@ -144,9 +144,12 @@ module RockBooks
     # If there are errors in the files, raises a single error reporting all of them. The exceptions are
     # that the contents of the files cannot be checked if any file is not valid UTF-8, or without exactly one
     # chart of accounts.
-    module_function def load(run_options)
+    module_function def load(input_dir_or_options)
+      input_dir = input_dir_or_options.respond_to?(:input_dir) ?
+        input_dir_or_options.input_dir : input_dir_or_options
+
       # Each file is read only once, so its type and its contents come from the same read.
-      lines_by_file = read_input_files(run_options.input_dir)
+      lines_by_file = read_input_files(input_dir)
       files_with_types = document_types(lines_by_file)
       collector = ErrorCollector.new
       collector.collect { validate_document_types(lines_by_file, files_with_types) }
@@ -155,21 +158,21 @@ module RockBooks
       collector.collect { validate_chart_account_count(chart_of_account_files) }
 
       journal_files = select_files_of_type(files_with_types, *Journal::DOC_TYPES)
-      collector.collect { validate_journal_file_count(journal_files, run_options.input_dir) }
+      collector.collect { validate_journal_file_count(journal_files, input_dir) }
 
       collector.raise_if_any unless chart_of_account_files.one?
 
       chart_filespec = chart_of_account_files.first
-      chart_of_accounts = ChartOfAccounts.new(lines_by_file[chart_filespec], filespec: chart_filespec,
+      chart_of_accounts = ChartOfAccounts.from_lines(lines_by_file[chart_filespec], filespec: chart_filespec,
         error_collector: collector)
       journals = journal_files.map do |filespec|
-        Journal.new(chart_of_accounts, lines_by_file[filespec], filespec: filespec,
+        Journal.from_lines(chart_of_accounts, lines_by_file[filespec], filespec: filespec,
           error_collector: collector)
       end
       collector.collect { validate_journals(journals) }
       collector.raise_if_any
 
-      BookSet.new(run_options, chart_of_accounts, journals)
+      BookSet.new(chart_of_accounts: chart_of_accounts, journals: journals)
     end
   end
 end

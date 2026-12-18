@@ -50,8 +50,7 @@ RSpec.describe RockBooks::BsIsData do
   end
 
   let(:book_set) do
-    opts = OpenStruct.new(extra_output_line: true)
-    RockBooks::BookSet.new(opts, chart, [general_journal, checking_journal])
+    RockBooks::BookSet.new(chart_of_accounts: chart, journals: [general_journal, checking_journal])
   end
 
   let(:context) { RockBooks::ReportContext.new(book_set) }
@@ -148,8 +147,7 @@ RSpec.describe RockBooks::BsIsData do
       end
 
       let(:book_set) do
-        opts = OpenStruct.new(extra_output_line: true)
-        RockBooks::BookSet.new(opts, chart, [general_journal])
+        RockBooks::BookSet.new(chart_of_accounts: chart, journals: [general_journal])
       end
 
       it 'omits the zero current period retained earnings line' do

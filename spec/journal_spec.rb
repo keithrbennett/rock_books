@@ -66,14 +66,17 @@ module RockBooks
 
     it 'correctly parses a journal entry without a split and without a description' do
       data = "@account_code: ck.hsbc\n#{test_date} 333.33  loan.to.sh"
-      journal_entry = described_class.from_string(chart_of_accounts, data).entries.first
+      journal = described_class.from_string(chart_of_accounts, data)
+      journal_entry = journal.entries.first
       expect(journal_entry.date).to eq(test_date)
+      expect(journal_entry.total).to eql(BigDecimal('333.33'))
+      expect(journal_entry.lines).to eq([EntryLine.new(account_code: 'loan.to.sh', amount: '333.33')])
 
       expected = [
         AcctAmount.new(test_date, 'ck.hsbc', -333.33),
         AcctAmount.new(test_date, 'loan.to.sh', 333.33),
       ]
-      expect(journal_entry.acct_amounts).to eq(expected)
+      expect(journal.expanded_entries.first.acct_amounts).to eq(expected)
     end
 
     it 'correctly determines the main journal account' do
@@ -82,7 +85,7 @@ module RockBooks
       expect(described_class.from_string(chart_of_accounts, data).account_code).to eq(acct_code)
     end
 
-    it 'can produce JSON which can then be parsed and entries contain the expect values' do
+    it 'can produce JSON which can then be parsed and entries contain the expected values' do
       account_code = 'ck.hsbc'
       data = "@account_code: #{account_code}\n2018-05-13 333.33  loan.to.sh"
       journal = described_class.from_string(chart_of_accounts, data)
@@ -90,9 +93,9 @@ module RockBooks
       parsed = JSON.parse(journal.to_json)
       expect(parsed['account_code']).to eq(account_code)
       expect(parsed['entries'].first['date']).to eq('2018-05-13')
-      expect(parsed['entries'].first['acct_amounts']).to eq([
-        { 'date' => '2018-05-13', 'code' => account_code, 'amount' => '-333.33' },
-        { 'date' => '2018-05-13', 'code' => 'loan.to.sh', 'amount' => '333.33' },
+      expect(parsed['entries'].first['total']).to eq('333.33')
+      expect(parsed['entries'].first['lines']).to eq([
+        { 'account_code' => 'loan.to.sh', 'amount' => '333.33' },
       ])
     end
 
@@ -103,15 +106,8 @@ module RockBooks
       data = "@account_code: #{acct_code1}\n2018-05-13 333.33  #{acct_code2}"
 
       journal = described_class.from_string(chart_of_accounts, data)
-      parsed_journal = YAML.load(journal.to_yaml,
-        permitted_classes: [RockBooks::JournalEntry, RockBooks::AcctAmount, BigDecimal, Date, Symbol],
-        aliases:           true)
-
-      parsed_journal_code = parsed_journal[:account_code]
-      expect(parsed_journal_code).to eq(acct_code1)
-
-      parsed_second_code = parsed_journal[:entries].first.acct_amounts[1].code
-      expect(parsed_second_code).to eq(acct_code2)
+      expect(journal.account_code).to eq(acct_code1)
+      expect(journal.entries.first.lines.first.account_code).to eq(acct_code2)
     end
 
     it 'can include a 1-line description' do
@@ -329,7 +325,7 @@ module RockBooks
     it 'creates no entry when its date is unknown because of a rejected @date_prefix' do
       collector = ErrorCollector.new
       lines = ['@account_code: ck.hsbc', '@date_prefix: x', '05-01 1.00 supplies']
-      journal = described_class.new(chart_of_accounts, lines, error_collector: collector)
+      journal = described_class.from_lines(chart_of_accounts, lines, error_collector: collector)
       expect(journal.entries).to be_empty
       expect(collector.errors.size).to eq(1)
     end
@@ -391,12 +387,12 @@ module RockBooks
       journal = described_class.from_string(chart_of_accounts, data)
       expect(journal.total_amount).to eq(BigDecimal('0'))
       expect(journal.total_amount).to be_a(BigDecimal)
-      expect(journal.entries.first.balanced?).to be true
+      expect(journal.expanded_entries.first.balanced?).to be true
 
       # Ten 0.10 entries sum to exactly 1.00; with Floats they sum to 0.9999999999999999.
       ten_dimes = "@account_code: ck.hsbc\n" + ("2018-05-01  0.10  supplies\n" * 10)
       ten_dimes_journal = described_class.from_string(chart_of_accounts, ten_dimes)
-      supplies_total = JournalEntry.total_for_code(ten_dimes_journal.entries, 'supplies')
+      supplies_total = ExpandedEntry.total_for_code(ten_dimes_journal.expanded_entries, 'supplies')
       expect(supplies_total).to eql(BigDecimal('1.00'))
 
       sub_cent = "@account_code: ck.hsbc\n2018-05-01  0.30  ship.exp  0.10  supplies  0.20001\n"

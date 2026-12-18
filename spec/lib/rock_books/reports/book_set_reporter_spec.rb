@@ -26,17 +26,20 @@ RSpec.describe RockBooks::BookSetReporter do
   # generate creates the reporter's progress bar, which captures $stderr at that
   # moment, so run generate inside suppress_output (constructing the reporter needn't be).
   def build_reporter(output_dir, formats: nil)
+    opts = run_options_for(output_dir, do_receipts: false)
     described_class.new(
-      RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false)),
-      formats: formats
+      RockBooks::BookSetLoader.load(opts),
+      run_options: opts,
+      formats:     formats
     )
   end
 
   it 'generates TXT, HTML, and PDF reports and index.html for sample_data/minimal' do
     Dir.mktmpdir do |output_dir|
-      book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
+      opts = run_options_for(output_dir)
+      book_set = RockBooks::BookSetLoader.load(opts)
       suppress_output do
-        reporter = described_class.new(book_set, formats: %w[html pdf txt])
+        reporter = described_class.new(book_set, run_options: opts, formats: %w[html pdf txt])
         reporter.generate
       end
 
@@ -94,10 +97,12 @@ RSpec.describe RockBooks::BookSetReporter do
     Dir.mktmpdir do |base_dir|
       output_dirs = %w[run1 run2].map { |name| File.join(base_dir, name) }
       output_dirs.each do |output_dir|
-        book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
+        opts = run_options_for(output_dir)
+        book_set = RockBooks::BookSetLoader.load(opts)
         report_time = Time.utc(2019, 1, 1) # as in bin/regenerate-sample-reports
         suppress_output do
-          described_class.new(book_set, report_time: report_time, formats: %w[html pdf txt]).generate
+          described_class.new(book_set, run_options: opts, report_time: report_time,
+            formats: %w[html pdf txt]).generate
         end
       end
 
@@ -118,7 +123,10 @@ RSpec.describe RockBooks::BookSetReporter do
 
   it 'records the current time as the report time by default, once for all reports' do
     run_options = OpenStruct.new(input_dir: sample_input_dir, extra_output_line: true, do_receipts: false)
-    context = described_class.new(RockBooks::BookSetLoader.load(run_options)).context
+    context = described_class.new(
+      RockBooks::BookSetLoader.load(run_options),
+      run_options: run_options
+    ).context
     expect(context.report_time).to be_within(5).of(Time.now)
     expect(context.report_time).to equal(context.report_time)
     expect(context.version).to eq(RockBooks::VERSION)
@@ -126,9 +134,11 @@ RSpec.describe RockBooks::BookSetReporter do
 
   it 'uses a custom version in text, HTML, and PDF reports when version: is passed' do
     Dir.mktmpdir do |output_dir|
-      book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir))
+      opts = run_options_for(output_dir)
+      book_set = RockBooks::BookSetLoader.load(opts)
       reporter = described_class.new(
-        book_set, report_time: Time.utc(2019, 1, 1), version: 'x.y.z', formats: %w[html pdf txt]
+        book_set, run_options: opts, report_time: Time.utc(2019, 1, 1), version: 'x.y.z',
+        formats: %w[html pdf txt]
       )
       expect(reporter.context.version).to eq('x.y.z')
       suppress_output { reporter.generate }
@@ -169,8 +179,7 @@ RSpec.describe RockBooks::BookSetReporter do
       Office Depot split order
     JOURNAL
 
-    opts = OpenStruct.new(extra_output_line: true)
-    book_set = RockBooks::BookSet.new(opts, chart, [journal])
+    book_set = RockBooks::BookSet.new(chart_of_accounts: chart, journals: [journal])
     context = RockBooks::ReportContext.new(book_set)
     data = RockBooks::JournalData.new(journal: journal, context: context).fetch
     report = RockBooks::JournalReport.new(data: data, context: context).generate
@@ -200,8 +209,7 @@ RSpec.describe RockBooks::BookSetReporter do
       Initial capital contribution
     JOURNAL
 
-    opts = OpenStruct.new(extra_output_line: true)
-    book_set = RockBooks::BookSet.new(opts, chart, [journal])
+    book_set = RockBooks::BookSet.new(chart_of_accounts: chart, journals: [journal])
     context = RockBooks::ReportContext.new(book_set)
     data = RockBooks::JournalData.new(journal: journal, context: context).fetch
     report = RockBooks::JournalReport.new(data: data, context: context).generate
@@ -363,10 +371,10 @@ RSpec.describe RockBooks::BookSetReporter do
         extra_output_line: true,
         do_receipts:       false
       )
-      book_set = RockBooks::BookSet.new(run_options, chart, [journal])
+      book_set = RockBooks::BookSet.new(chart_of_accounts: chart, journals: [journal])
       reporter = nil
       suppress_output do
-        reporter = described_class.new(book_set, formats: %w[html txt])
+        reporter = described_class.new(book_set, run_options: run_options, formats: %w[html txt])
         reporter.generate
       end
 
@@ -397,10 +405,10 @@ RSpec.describe RockBooks::BookSetReporter do
       expect(RockBooks.receipts_enabled?(Struct.new(:output_dir).new(output_dir))).to be true
       Dir.mktmpdir do |nil_out_dir|
         nil_opts = OpenStruct.new(output_dir: nil_out_dir, receipt_dir: nil_out_dir, extra_output_line: true)
-        nil_book_set = RockBooks::BookSet.new(nil_opts, chart, [journal])
+        nil_book_set = RockBooks::BookSet.new(chart_of_accounts: chart, journals: [journal])
         nil_reporter = nil
         suppress_output do
-          nil_reporter = described_class.new(nil_book_set)
+          nil_reporter = described_class.new(nil_book_set, run_options: nil_opts)
           nil_reporter.generate
         end
         expect(nil_reporter.get_all_report_data).to have_key(:receipts)
@@ -428,9 +436,14 @@ RSpec.describe RockBooks::BookSetReporter do
     it 'writes HTML only by default when formats: is omitted or nil' do
       [nil, :omitted].each do |mode|
         Dir.mktmpdir do |output_dir|
-          book_set = RockBooks::BookSetLoader.load(run_options_for(output_dir, do_receipts: false))
+          opts = run_options_for(output_dir, do_receipts: false)
+          book_set = RockBooks::BookSetLoader.load(opts)
           reporter =
-            mode == :omitted ? described_class.new(book_set) : described_class.new(book_set, formats: nil)
+            if mode == :omitted
+              described_class.new(book_set, run_options: opts)
+            else
+              described_class.new(book_set, run_options: opts, formats: nil)
+            end
           expect(reporter.format_names).to eq(%i[html])
           suppress_output { reporter.generate }
 
@@ -539,20 +552,24 @@ RSpec.describe RockBooks::BookSetReporter do
     it 'validates formats in initialize before creating any directories' do
       Dir.mktmpdir do |dir|
         out_dir = File.join(dir, 'never_created')
-        book_set = RockBooks::BookSetLoader.load(run_options_for(out_dir, do_receipts: false))
+        opts = run_options_for(out_dir, do_receipts: false)
+        book_set = RockBooks::BookSetLoader.load(opts)
 
         [:bogus, [], '', '   ', :clear, %w[clear pdf], [:pdf, nil], [[:pdf]], 123].each do |bad|
-          expect { described_class.new(book_set, formats: bad) }.to raise_error(RockBooks::FormatError)
+          expect { described_class.new(book_set, run_options: opts, formats: bad) }
+            .to raise_error(RockBooks::FormatError)
         end
         expect(Dir.exist?(out_dir)).to be false
       end
     end
 
-    it 'supports BookSet#all_reports without passing formats or creating directories' do
+    it 'supports BookSetReporter.all_reports without passing formats or creating directories' do
       Dir.mktmpdir do |dir|
         out_dir = File.join(dir, 'never_created')
-        book_set = RockBooks::BookSetLoader.load(run_options_for(out_dir, do_receipts: false))
-        expect(book_set.all_reports).to include(:bs_is, :chart_of_accounts, :journals)
+        opts = run_options_for(out_dir, do_receipts: false)
+        book_set = RockBooks::BookSetLoader.load(opts)
+        expect(described_class.all_reports(book_set, run_options: opts))
+          .to include(:bs_is, :chart_of_accounts, :journals)
         expect(Dir.exist?(out_dir)).to be false
       end
     end
