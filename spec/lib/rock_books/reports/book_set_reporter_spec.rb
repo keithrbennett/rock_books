@@ -122,7 +122,7 @@ RSpec.describe RockBooks::BookSetReporter do
   end
 
   it 'records the current time as the report time by default, once for all reports' do
-    run_options = OpenStruct.new(input_dir: sample_input_dir, extra_output_line: true, do_receipts: false)
+    run_options = OpenStruct.new(input_dir: sample_input_dir, do_receipts: false)
     context = described_class.new(
       RockBooks::BookSetLoader.load(run_options),
       run_options: run_options
@@ -130,6 +130,7 @@ RSpec.describe RockBooks::BookSetReporter do
     expect(context.report_time).to be_within(5).of(Time.now)
     expect(context.report_time).to equal(context.report_time)
     expect(context.version).to eq(RockBooks::VERSION)
+    expect(context.extra_output_line).to eq(RockBooks::DEFAULT_EXTRA_LINE_ENABLED)
   end
 
   it 'uses a custom version in text, HTML, and PDF reports when version: is passed' do

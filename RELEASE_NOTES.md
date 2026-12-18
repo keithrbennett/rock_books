@@ -35,6 +35,11 @@ Ruby API below.
   of being misclassified as `:expense` by its first letter (`E`). Exact type
   words (`asset`, `liability`, `equity`, `income`, `expense`) are checked before
   the legacy first-letter fallback (`A`, `L`, `O`, `I`, `E`).
+* **Empty entry lines rejected:** date-only entry lines in general journals and
+  account-less entry lines in regular journals are now rejected with
+  `IncorrectSequenceError` instead of crashing report formatting.
+* **Full dates with `@date_prefix:`:** an entry written with a full
+  `YYYY-MM-DD` date is no longer prefixed again when `@date_prefix:` is active.
 
 #### Breaking Changes: Command Line and Shell
 
@@ -59,6 +64,24 @@ Ruby API below.
   shell. Invalid option values (including unknown or cleared formats) are still
   reported first.
 
+#### Breaking Changes: Input Format
+
+* **Stricter document header rules:** header directives other than
+  `@date_prefix:` (`@doc_type`, `@title`, `@entity`, `@start_date`, `@end_date`
+  in charts; `@doc_type`, `@title`, `@short_name`, `@account_code`,
+  `@debit_or_credit` in journals) may now appear only once and before any
+  accounts or entries. Regular journals always require `@account_code` (even
+  with zero entries), and general journals reject `@account_code` and
+  `@debit_or_credit`.
+* **Own-account reference warning:** if a regular journal entry references the
+  journal's own `@account_code`, RockBooks still loads it (the amounts net out)
+  and prints a warning to stderr.
+* **Receipts separated from descriptions:** `Receipt:` lines are stored only in
+  an entry's `receipts` list (not inside `description`), blank `Receipt:` lines
+  are dropped, and reports render `Receipt:` lines after `description`.
+* **Unique document file names:** document file names in a book set must be
+  unique case-insensitively (for example, `j.txt` and `J.txt` cannot coexist).
+
 #### Breaking Changes: Ruby API
 
 * **`BookSetReporter.new` defaults to HTML only and takes `run_options:`:**
@@ -78,17 +101,31 @@ Ruby API below.
   instances are frozen; `BookSet` freezes its `journals` and caches sorted
   expanded views lazily). `JournalEntry` now stores canonical input lines (and
   `total` on regular journals) instead of pre-expanded `acct_amounts` and
-  `doc_short_name`; debit/credit postings are derived via
-  `Journal#expand_entry` / `Journal#expanded_entries` as `ExpandedEntry`
-  instances. `Journal#==` compares canonical document fields (including
-  `text_file_name` and `items`) and no longer compares `chart_of_accounts`.
+  `doc_short_name`, and `JournalEntry.new` enforces entry balance (`lines` must
+  sum to `total` for regular entries and to `0.00` for general entries).
+  Debit/credit postings are derived via `Journal#expand_entry` /
+  `Journal#expanded_entries` as `ExpandedEntry` instances, and the entry
+  query/sort class methods (`entries_acct_amounts`,
+  `entries_containing_account_code`, `total_for_code`, `sorted_by_date`,
+  `sorted_by_amount_descending`) moved from `JournalEntry` to `ExpandedEntry`.
+  `Journal#==` compares canonical document fields (including `text_file_name`
+  and `items`) and no longer compares `chart_of_accounts`. `Journal.from_string`
+  and `Journal.from_file` now require complete headers (`@doc_type`, `@title`,
+  `@short_name`, plus `@account_code` on regular journals). `BookSetLoader.load`
+  accepts either a directory path string or a `run_options` object.
   `ReportContext.new` accepts an optional `extra_output_line:` keyword
   defaulting to `RockBooks::DEFAULT_EXTRA_LINE_ENABLED`.
-* **Legacy Ruby-tagged YAML / JSON serialization removed:** old
+* **Legacy Ruby-tagged YAML / JSON compatibility dropped:** old
   `!ruby/struct:RockBooks::AcctAmount` and `JournalEntry` YAML dumps (including
   pre-v0.13 Float dumps) are no longer loadable, `AcctAmount` is immutable, and
   `Journal#to_h` no longer includes `date_prefix` or expanded `acct_amounts`
   (to be replaced by the canonical JSON/YAML serializer).
+* **Text parsers extracted:** `ChartOfAccounts.from_lines`,
+  `Journal.from_lines`, `JournalEntryBuilder`, and `Journal` parse-state
+  accessors (`date_prefix`, `filespec`, `chart_of_accounts`, `*_rejected?`) are
+  removed; text parsing is handled by `RockBooks::Text::ChartOfAccountsParser`,
+  `RockBooks::Text::JournalParser`, and `RockBooks::Text::EntryLineParser`,
+  with shared validation in `RockBooks::Validation::BookSetValidator`.
 
 ### v0.13.0 (2026-12-16)
 

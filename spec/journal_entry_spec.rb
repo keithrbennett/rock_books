@@ -90,20 +90,24 @@ module RockBooks
       expect(entry).not_to be_split
     end
 
-    it 'validates date, total, lines, description, and receipts' do
-      expect { described_class.new(date: '2018-05-01', lines: [line1]) }
+    it 'validates date, total, lines, balance, description, and receipts' do
+      expect { described_class.new(date: '2018-05-01', total: '25.00', lines: [line1]) }
         .to raise_error(Error, /date must be a Date/)
-      expect { described_class.new(date: date, lines: []) }
+      expect { described_class.new(date: date, total: '25.00', lines: []) }
         .to raise_error(Error, /at least one EntryLine/)
-      expect { described_class.new(date: date, lines: ['not a line']) }
+      expect { described_class.new(date: date, total: '25.00', lines: ['not a line']) }
         .to raise_error(Error, /at least one EntryLine/)
       expect { described_class.new(date: date, total: 1.5, lines: [line1]) }
         .to raise_error(Error, /cannot be a Float/)
       expect { described_class.new(date: date, total: '1.005', lines: [line1]) }
         .to raise_error(Error, /more than 2 decimal places/)
-      expect { described_class.new(date: date, lines: [line1], description: nil) }
+      expect { described_class.new(date: date, total: '30.00', lines: [line1]) }
+        .to raise_error(Error, /does not equal total/)
+      expect { described_class.new(date: date, lines: [line1]) }
+        .to raise_error(Error, /must sum to 0\.00/)
+      expect { described_class.new(date: date, total: '25.00', lines: [line1], description: nil) }
         .to raise_error(Error, /description must be a String/)
-      expect { described_class.new(date: date, lines: [line1], receipts: ['']) }
+      expect { described_class.new(date: date, total: '25.00', lines: [line1], receipts: ['']) }
         .to raise_error(Error, /receipts must be an Array of non-empty Strings/)
     end
   end

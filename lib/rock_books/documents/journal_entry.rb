@@ -17,6 +17,7 @@ module RockBooks
       validate_date(date)
       normalized_total = total.nil? ? nil : RockBooks.normalize_exact_amount(total)
       validated_lines = validate_lines(lines)
+      validate_balance(normalized_total, validated_lines)
       validated_description = validate_description(description)
       validated_receipts = validate_receipts(receipts)
 
@@ -86,6 +87,18 @@ module RockBooks
       end
 
       value.dup.freeze
+    end
+
+    private def validate_balance(expected_total, entry_lines)
+      sum = entry_lines.sum(ZERO, &:amount)
+      if expected_total.nil?
+        unless sum.zero?
+          raise Error, "General journal entry lines must sum to 0.00 (got #{RockBooks.format_amount(sum)})."
+        end
+      elsif sum != expected_total
+        raise Error, "Regular journal entry lines sum (#{RockBooks.format_amount(sum)}) " \
+          "does not equal total (#{RockBooks.format_amount(expected_total)})."
+      end
     end
 
     private def validate_description(value)

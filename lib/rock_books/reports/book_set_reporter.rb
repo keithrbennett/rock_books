@@ -50,9 +50,10 @@ module RockBooks
       @book_set = book_set
       @run_options = run_options
       @output_dir = run_options.output_dir
+      extra_line = run_options.respond_to?(:extra_output_line) ? run_options.extra_output_line : nil
       @context = ReportContext.new(
         book_set,
-        extra_output_line: run_options.extra_output_line,
+        extra_output_line: extra_line.nil? ? DEFAULT_EXTRA_LINE_ENABLED : extra_line,
         report_time:       report_time,
         version:           version
       )

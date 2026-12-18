@@ -186,15 +186,18 @@ as opposed to input records, will be expressed as lines beginning with `@`:
 Every journal must include `@doc_type`, `@title`, and a unique `@short_name`
 (starting with an ASCII letter, digit, or underscore, containing only ASCII
 letters, digits, underscores, hyphens, and periods, and not matching a built-in
-report name, ignoring letter case) that comes before the first entry. Lines
-matching `@<name>:` (starting with a letter or underscore) are parsed as
-directives; unknown directives raise an error. In journals, so do
-lines that start with the name of a journal directive but lack either the colon
-or the `@` (e.g. `@date_prefix 2021-` or `account_code: ck_abc`). The exception
-is `title:` without the `@`, which is accepted as description text. A
-`date_prefix` line is an error even if it lacks both (e.g. `date_prefix 2021-`),
-as are common misspellings of it, since the entries after it would otherwise get
-the wrong dates.
+report name, ignoring letter case). Every document header directive other than
+`@date_prefix:` (`@doc_type`, `@title`, `@entity`, `@start_date`, `@end_date`
+in the chart of accounts; `@doc_type`, `@title`, `@short_name`,
+`@account_code`, `@debit_or_credit` in journals) may appear only once and must
+come before any accounts or entries. Lines matching `@<name>:` (starting with a
+letter or underscore) are parsed as directives; unknown directives raise an
+error. In journals, so do lines that start with the name of a journal directive
+but lack either the colon or the `@` (e.g. `@date_prefix 2021-` or
+`account_code: ck_abc`). The exception is `title:` without the `@`, which is
+accepted as description text. A `date_prefix` line is an error even if it lacks
+both (e.g. `date_prefix 2021-`), as are common misspellings of it, since the
+entries after it would otherwise get the wrong dates.
 
 The `@doc_type` must be exactly `chart_of_accounts`, `journal`, or
 `general_journal`. A `.txt` file in the input directory with any other type, or
@@ -240,15 +243,16 @@ In journals, all entries will begin with dates, and all dates begin with
 numerals, so the presence of a numeral in the first column will be interpreted
 as the beginning of a new transaction (entry). Any lines following it not
 beginning with a `#`, a number, or a directive (`@<name>:`, or a malformed one;
-see [Document Properties](#document-properties)) will be assumed to be the
-textual description of the transaction, and will be saved along with its other
-data and included in reports.
+see [Document Properties](#document-properties)) are attached to the
+transaction: `Receipt:` lines are stored in the entry's receipts list (blank
+`Receipt:` lines are ignored) and rendered after the description in reports,
+and all other lines form the textual description.
 
-In order to make the entry of dates more convenient, many documents will support
-a `@date_prefix` property that will be prepended to dates. For example, if this
-prefix contains `2021-`, then subsequent dates must exclude that prefix since it
-will be automatically prepended. So, for example, a journal might contain the
-following lines:
+In order to make the entry of dates more convenient, journals support a
+`@date_prefix` property that is prepended to shortened dates. For example, if
+this prefix contains `2021-`, then shortened dates such as `05-29` become
+`2021-05-29` (full `YYYY-MM-DD` dates are accepted as-is and are not prefixed
+again). So, for example, a journal might contain the following lines:
 
 ```
 @date_prefix: 2021-
@@ -295,7 +299,7 @@ that will be used. Each account should contain the following fields:
 | Property Name | Description |
 | ------------- | ------------- |
 | code          | a short string with which to identify an account, e.g. `ret.earn` for retained earnings
-| type          | 'A' for asset, 'L' for liability, 'O' for (owners) equity, 'I' for income, and 'E' for expenses.
+| type          | `asset`, `liability`, `equity`, `income`, or `expense` (any capitalization), or legacy single letters `A`, `L`, `O`, `I`, `E`. |
 | name          | a longer more descriptive name, used in reports, so no more than 30 or so characters long
   
 
@@ -354,12 +358,14 @@ Each journal data file needs to contain `@doc_type`, `@title`, and a unique
 @short_name: paypal
 ```
 
-Also, for a regular (non-general) journal, it needs to identify the code of the
-account the journal is representing. So for example, if it is a journal of a
-PayPal account, and the PayPal account's code is `paypal`, then you'll need a
-line like this in your journal file:
+Also, every regular (non-general) journal must identify the code of the account
+the journal represents (even if it has no entries yet). So for example, if it
+is a journal of a PayPal account whose code is `paypal`, include:
 
 `@account_code: paypal`
+
+If a regular journal entry references the journal's own `@account_code`,
+RockBooks still loads it (the amounts net out) and prints a warning to stderr.
 
 For your convenience, when entering transactions in a journal (but _not_ a
 _general_ journal), you may enter all numbers going in the direction natural for
@@ -396,9 +402,10 @@ used.
 #### General Journal
 
 Since the general journal is a special form of journal that does not have a
-primary account, debits and credits need to be specified literally as account
-code/amount pairs, where positive numbers will result in debits, and negative
-numbers will result in credits, e.g.:
+primary account (it must not specify `@account_code` or `@debit_or_credit`),
+debits and credits need to be specified literally as account code/amount pairs,
+where positive numbers will result in debits, and negative numbers will result
+in credits, e.g.:
 
 ```
 03-10   tr.perdiem.mi   495.00   loan.to.sh  -495.00
