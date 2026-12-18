@@ -132,25 +132,29 @@ RSpec.describe RockBooks::BookSetLoader do
       CHART
       opts = build_run_options(input_dir: dir, output_dir: dir)
 
-      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: Visa\n")
-      File.write(File.join(dir, 'j2.txt'), "@doc_type: journal\n@title: J2\n@short_name: visa\n")
+      File.write(File.join(dir, 'j1.txt'),
+        "@doc_type: journal\n@title: J1\n@short_name: Visa\n@account_code: ck\n")
+      File.write(File.join(dir, 'j2.txt'),
+        "@doc_type: journal\n@title: J2\n@short_name: visa\n@account_code: ck\n")
       expect { described_class.load(opts) }
         .to raise_error(RockBooks::Error, /Duplicate journal @short_name 'visa'/)
 
       File.delete(File.join(dir, 'j2.txt'))
-      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n")
+      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@account_code: ck\n")
       expect { described_class.load(opts) }
         .to raise_error(RockBooks::Error, /missing a required @short_name/)
 
-      File.write(File.join(dir, 'j1.txt'), "  @doc_type:journal\n@short_name: j1\n")
+      File.write(File.join(dir, 'j1.txt'), "  @doc_type:journal\n@short_name: j1\n@account_code: ck\n")
       expect { described_class.load(opts) }
         .to raise_error(RockBooks::Error, /missing a required @title/)
 
-      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: Index\n")
+      File.write(File.join(dir, 'j1.txt'),
+        "@doc_type: journal\n@title: J1\n@short_name: Index\n@account_code: ck\n")
       expect { described_class.load(opts) }
         .to raise_error(RockBooks::Error, /conflicts with a built-in report name/)
 
-      File.write(File.join(dir, 'j1.txt'), "@doc_type: journal\n@title: J1\n@short_name: chart_of_accounts\n")
+      File.write(File.join(dir, 'j1.txt'),
+        "@doc_type: journal\n@title: J1\n@short_name: chart_of_accounts\n@account_code: ck\n")
       expect { described_class.load(opts) }
         .to raise_error(RockBooks::Error, /conflicts with a built-in report name/)
     end
@@ -201,6 +205,7 @@ RSpec.describe RockBooks::BookSetLoader do
         @start_date: 2020-01-01
         @end_date: 2020-12-31
         ck A Checking
+        rent E Rent
       CHART
     end
 
@@ -216,7 +221,7 @@ RSpec.describe RockBooks::BookSetLoader do
 
     describe 'document types' do
       let(:journal) do
-        "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n2020-05-01 1.00 ck\n"
+        "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n2020-05-01 1.00 rent\n"
       end
 
       it 'reports every file whose @doc_type is not valid, with its line number' do
@@ -260,9 +265,9 @@ RSpec.describe RockBooks::BookSetLoader do
           .to match([/Malformed.*line 1/, /'jornal'.*line 2/])
         ['@doc_type journal', '@doc_type: jornal'].each do |line|
           expect(load_errors('chart.txt' => chart, 'j.txt' => journal, 'x.txt' => "#{line}\n#{other}"))
-            .to match([/x\.txt' \(line 1\)/]), line
+            .to include(match(/x\.txt' \(line 1\)/)), line
           expect(load_errors('chart.txt' => "#{chart}#{line}\n", 'j.txt' => journal))
-            .to match([/chart\.txt' \(line 7\)/]), line
+            .to include(match(/chart\.txt' \(line 8\)/)), line
         end
       end
 
@@ -289,16 +294,17 @@ RSpec.describe RockBooks::BookSetLoader do
     end
 
     it 'does not validate a rejected @short_name further' do
-      journal = "@doc_type: journal\n@title: J\n@short_name: bad/name\n"
+      journal = "@doc_type: journal\n@title: J\n@short_name: bad/name\n@account_code: ck\n"
       expect(load_errors('chart.txt' => chart, 'j1.txt' => journal, 'j2.txt' => journal))
         .to match([/short_name 'bad.name'.*j1/, /short_name 'bad.name'.*j2/])
 
-      late = "@doc_type: journal\n@title: J\n@account_code: ck\n2020-05-01 1.00 ck\n@short_name: index\n"
+      late = "@doc_type: journal\n@title: J\n@account_code: ck\n2020-05-01 1.00 rent\n@short_name: index\n"
       expect(load_errors('chart.txt' => chart, 'j1.txt' => late)).to match([/must appear before/])
     end
 
     it 'does not report a value as missing when its directive is malformed' do
-      lines = ['@doc_type: journal', '@title: J', '@short_name: j', '@account_code: ck', '2020-05-01 1.00 ck']
+      lines = ['@doc_type: journal', '@title: J', '@short_name: j', '@account_code: ck',
+        '2020-05-01 1.00 rent']
       { 1 => ['@title J', '@Title: J'], 2 => ['@short_name j', '@Short_Name: j', 'short_name: j'],
         3 => ['@account_code ck', '@Account_Code: ck', 'account_code: ck'] }.each do |index, malformed_lines|
         malformed_lines.each do |malformed|
@@ -311,7 +317,7 @@ RSpec.describe RockBooks::BookSetLoader do
 
     it 'does not report every account code when the chart has no accounts' do
       journal = "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n2020-05-01 1.00 rent\n"
-      expect(load_errors('chart.txt' => chart.lines[0..-2].join, 'j1.txt' => journal))
+      expect(load_errors('chart.txt' => chart.lines[0..-3].join, 'j1.txt' => journal))
         .to match([/lacks required fields: accounts/])
       expect(load_errors('chart.txt' => chart.sub('ck A', 'ck Z'), 'j1.txt' => journal))
         .to match([/Account type of Z/])
@@ -319,7 +325,7 @@ RSpec.describe RockBooks::BookSetLoader do
 
     it 'reports unusable chart dates once, not for every entry' do
       journal = "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n" \
-        "2020-05-01 1.00 ck\n2020-05-02 1.00 ck\n"
+        "2020-05-01 1.00 rent\n2020-05-02 1.00 rent\n"
       inverted = chart.sub('2020-01-01', '2021-01-01')
       expect(load_errors('chart.txt' => inverted, 'j1.txt' => journal))
         .to match([/chart\.txt' has a start date \(2021-01-01\) later than its end date \(2020-12-31\)/])
@@ -330,7 +336,7 @@ RSpec.describe RockBooks::BookSetLoader do
     end
 
     it 'checks dates against the valid bound when the other is invalid' do
-      journal = "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n2021-05-01 1.00 ck\n"
+      journal = "@doc_type: journal\n@title: J\n@short_name: j\n@account_code: ck\n2021-05-01 1.00 rent\n"
       expect(load_errors('chart.txt' => chart.sub('2020-01-01', '2020-02-30'), 'j1.txt' => journal))
         .to match([/Invalid date '2020-02-30'/, /2021-05-01 is not.*period of \(unknown\) to 2020-12-31/])
     end

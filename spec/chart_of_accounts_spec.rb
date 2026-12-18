@@ -33,11 +33,11 @@ module RockBooks
       expect(sample_chart).to be_a(described_class)
     end
 
-    it 'takes filespec as a keyword in from_lines, rejecting it positionally' do
+    it 'takes filespec as a keyword in ChartOfAccountsParser.parse, rejecting it positionally' do
       lines = sample_text.split("\n")
-      expect { described_class.from_lines([], filespec: 'chart.txt') }
+      expect { Text::ChartOfAccountsParser.parse([], filespec: 'chart.txt') }
         .to raise_error(RockBooks::Error, /in 'chart\.txt' lacks required fields/)
-      expect { described_class.from_lines(lines, 'chart.txt') }.to raise_error(ArgumentError)
+      expect { Text::ChartOfAccountsParser.parse(lines, 'chart.txt') }.to raise_error(ArgumentError)
     end
 
     it 'reports all errors, without reporting what the lines in error define as missing' do
@@ -56,7 +56,7 @@ module RockBooks
       expect(sample_chart.doc_type).to eq('chart_of_accounts')
     end
 
-    it 'rejects an invalid or malformed doc_type, without also reporting it as missing' do
+    it 'rejects an invalid, malformed, duplicate, or late doc_type without also reporting it as missing' do
       { 'jornal' => /Invalid.*'jornal' \(line 8\)/, 'journal' => /Invalid.*'journal' \(line 8\)/ }
         .each do |type, message|
           expect { described_class.from_string("#{sample_text}@doc_type: #{type}\n") }
@@ -67,7 +67,7 @@ module RockBooks
 
       without_type = sample_text.lines.grep_v(/@doc_type/).join
       ['@doc_type: jornal', '@doctype: chart_of_accounts'].each do |line|
-        expect { described_class.from_string("#{without_type}#{line}\n") }
+        expect { described_class.from_string("#{line}\n#{without_type}") }
           .to raise_error(RockBooks::Error) { |error| expect(error.errors.size).to eq(1) }
       end
     end
@@ -124,11 +124,12 @@ module RockBooks
       expect(sample_chart.account_for_code(sample_code)).to equal(account)
     end
 
-    it 'keeps its parsing methods private' do
+    it 'keeps parsing out of ChartOfAccounts and private on ChartOfAccountsParser' do
+      expect(sample_chart).not_to respond_to(:parse_line)
+      parser = Text::ChartOfAccountsParser.new([])
       %i[parse_line parse_lines parse_date check_for_missing_fields].each do |method_name|
-        expect(sample_chart.private_methods).to include(method_name)
+        expect(parser.private_methods).to include(method_name)
       end
-      expect { sample_chart.parse_line('zz A Other') }.to raise_error(NoMethodError, /private method/)
     end
 
     it 'validates required fields, account code format, and debit/credit polarity for all account types' do
@@ -176,8 +177,8 @@ module RockBooks
       expect(indented_chart.title).to eq('Indented Chart')
       expect(indented_chart.accounts.map(&:code)).to eq(['ck'])
 
-      override_chart = described_class.from_string("#{sample_text}@entity: Final Corp\n")
-      expect(override_chart.entity).to eq('Final Corp')
+      expect { described_class.from_string("#{sample_text}@entity: Final Corp\n") }
+        .to raise_error(MultipleErrors, /must appear before any accounts.*Duplicate @entity/m)
 
       expect { described_class.from_string(sample_text.sub(start_date, '2019-99-99')) }
         .to raise_error(RockBooks::Error, /Invalid date '2019-99-99'.*line 4/)

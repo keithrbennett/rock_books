@@ -44,9 +44,8 @@ module RockBooks
     private def format_entry_no_split(entry)
       output = format_entry_last_acct_amount(entry)
 
-      if entry.description && !entry.description.empty?
-        output += entry.description
-      end
+      notes = entry.description_with_receipts
+      output += notes unless notes.empty?
       output
     end
 
@@ -63,9 +62,8 @@ module RockBooks
         output << indent << format_acct_amount(acct_amount) << "\n"
       end
 
-      if entry.description && !entry.description.empty?
-        output << entry.description
-      end
+      notes = entry.description_with_receipts
+      output << notes unless notes.empty?
 
       output.string
     end
