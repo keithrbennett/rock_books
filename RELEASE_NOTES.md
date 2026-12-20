@@ -27,6 +27,13 @@ Ruby API below.
   `RockBooks::VERSION`), and `ReportContext` exposes `version`.
 * **`IndexHtmlPage.new`:** accepts an optional `formats:` keyword argument
   (defaulting to `[]`) controlling the "other formats" links on `index.html`.
+* **Canonical JSON and YAML input serialization:** `BookSet#to_h`, `#to_json`,
+  and `#to_yaml` (backed by `RockBooks::Serialization::Serializer`) serialize a
+  `BookSet` with `rockbooks_format_version: 1` in fixed key order, supporting
+  `content: 'documents'` (full document structure with `text_file_name` and
+  `items` including comments/blank lines) and `content: 'data'` (pure
+  accounting data only). YAML output (including `YAML.dump(book_set)`) contains
+  no Ruby tags and loads with bare `YAML.safe_load`.
 
 #### Bug Fixes
 
@@ -115,11 +122,12 @@ Ruby API below.
   accepts either a directory path string or a `run_options` object.
   `ReportContext.new` accepts an optional `extra_output_line:` keyword
   defaulting to `RockBooks::DEFAULT_EXTRA_LINE_ENABLED`.
-* **Legacy Ruby-tagged YAML / JSON compatibility dropped:** old
+* **Legacy Ruby-tagged YAML / JSON serialization removed:** old
   `!ruby/struct:RockBooks::AcctAmount` and `JournalEntry` YAML dumps (including
   pre-v0.13 Float dumps) are no longer loadable, `AcctAmount` is immutable, and
-  `Journal#to_h` no longer includes `date_prefix` or expanded `acct_amounts`
-  (to be replaced by the canonical JSON/YAML serializer).
+  legacy `AcctAmount#to_json`, `JournalEntry#to_json`, and
+  `Journal#to_h`/`to_json`/`to_yaml` are removed in favor of
+  `BookSet#to_h`/`to_json`/`to_yaml` and `RockBooks::Serialization::Serializer`.
 * **Text parsers extracted:** `ChartOfAccounts.from_lines`,
   `Journal.from_lines`, `JournalEntryBuilder`, and `Journal` parse-state
   accessors (`date_prefix`, `filespec`, `chart_of_accounts`, `*_rejected?`) are

@@ -49,10 +49,8 @@ module RockBooks
       expect(filtered.map(&:code)).to eq(%w[ck ck])
     end
 
-    it 'serializes to JSON with the amount as an exact decimal string' do
-      obj = described_class.new(Date.iso8601('2018-05-16'), 'ck', '-0.10')
-      expect(JSON.parse(obj.to_json)).to eq('date' => '2018-05-16', 'code' => 'ck', 'amount' => '-0.10')
-      expect(JSON.parse(described_class.new.to_json)).to eq('date' => nil, 'code' => nil, 'amount' => nil)
+    it 'does not define legacy to_json serialization' do
+      expect(described_class.instance_methods(false)).not_to include(:to_json)
     end
   end
 end

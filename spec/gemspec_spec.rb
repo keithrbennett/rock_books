@@ -74,5 +74,12 @@ RSpec.describe 'rock_books.gemspec' do
     # The README's image, but not the digest the release check compares it by.
     expect(spec.files).to include('assets/doc-images/sample-index-html.png')
     expect(spec.files).not_to include('assets/doc-images/sample-index-html.png.sha256')
+
+    json_dep = spec.runtime_dependencies.find { |dep| dep.name == 'json' }
+    expect(json_dep).not_to be_nil
+    expect(json_dep.requirement).not_to be_satisfied_by(Gem::Version.new('2.7.2'))
+    expect(json_dep.requirement).to be_satisfied_by(Gem::Version.new('2.8.0'))
+    expect(json_dep.requirement).to be_satisfied_by(Gem::Version.new('3.3.0'))
+    expect(json_dep.requirement).not_to be_satisfied_by(Gem::Version.new('4.0.0'))
   end
 end

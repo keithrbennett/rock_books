@@ -49,6 +49,7 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency 'amazing_print', '~> 3.0'
   spec.add_dependency 'bigdecimal', '~> 3.1'
+  spec.add_dependency 'json', '>= 2.8', '< 4'
   spec.add_dependency 'kramdown', '~> 2.6'
   spec.add_dependency 'kramdown-parser-gfm', '~> 1.1'
   spec.add_dependency 'matrix', '~> 0.4.3'

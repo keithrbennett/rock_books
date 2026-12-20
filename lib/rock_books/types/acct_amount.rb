@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'json'
 require_relative '../constants'
 
 module RockBooks
@@ -12,11 +11,6 @@ module RockBooks
       coerced_amount = amount.nil? ? nil : RockBooks.to_decimal(amount)
       frozen_code = code.is_a?(String) ? code.dup.freeze : code
       super(date: date, code: frozen_code, amount: coerced_amount)
-    end
-
-    # Legacy JSON helper kept until Step 5 replaces legacy serialization.
-    def to_json(*)
-      to_h.merge(amount: amount && RockBooks.format_amount(amount)).to_json(*)
     end
 
     def self.total_amount(acct_amounts)

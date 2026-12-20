@@ -1,8 +1,6 @@
 # frozen_string_literal: true
 
 require 'date'
-require 'json'
-require 'yaml'
 
 require_relative '../constants'
 require_relative '../errors/error'
@@ -157,20 +155,6 @@ module RockBooks
           title:           title,
         }.to_s
     end
-
-    # Legacy serialization methods kept temporarily until Step 5 replaces them.
-    def to_h
-      {
-        title:           title,
-        account_code:    account_code,
-        debit_or_credit: debit_or_credit,
-        doc_type:        doc_type,
-        entries:         entries,
-      }
-    end
-
-    def to_json(*) = to_h.to_json(*)
-    def to_yaml = to_h.to_yaml
 
     def ==(other)
       other.is_a?(Journal) &&

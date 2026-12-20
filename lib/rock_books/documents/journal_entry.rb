@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'date'
-require 'json'
 require_relative '../constants'
 require_relative '../errors/error'
 require_relative '../types/entry_line'
@@ -68,11 +67,6 @@ module RockBooks
       hash['description'] = description unless description.empty?
       hash['receipts'] = receipts.dup unless receipts.empty?
       hash
-    end
-
-    # Legacy JSON helper kept until Step 5 replaces legacy serialization.
-    def to_json(*)
-      to_h.to_json(*)
     end
 
     private def validate_date(value)
