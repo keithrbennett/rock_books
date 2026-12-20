@@ -20,6 +20,16 @@ solution would be appropriate.
 ## Scope
 
 - Report only issues introduced by the latest commit or uncommitted changes.
+- Focus on substantive issues (for example: bugs, realistic user-error
+    paths, broken public contracts, missing or ineffective tests, and
+    ambiguous, misleading, or missing documentation). Lower-severity issues
+    are welcome when they have real value (especially if cheap to fix), but
+    skip contrived internal-API edge cases, language/stdlib pedantry, and
+    micro-style nits.
+- When the commit message or code comments indicate that a commit is part
+  of a staged series, do not flag helpers explicitly noted as preparation
+  for an upcoming step as dead code.
+
 - Report issues in uncommitted changes separately from those in the commit.
 - If the commit was amended (`git reflog` shows `commit (amend)`
   entries), an earlier version of it may already have been reviewed, and
