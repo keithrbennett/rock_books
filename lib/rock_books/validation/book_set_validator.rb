@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative '../errors/account_not_found_error'
 require_relative '../errors/date_range_error'
 require_relative '../errors/error'
 require_relative '../errors/error_collector'
@@ -97,8 +98,10 @@ module RockBooks
 
       module_function def validate_journal_against_chart(journal, chart, j_idx, collector, stderr: $stderr)
         if !journal.general_journal? && !chart.include?(journal.account_code)
-          collector.add(Error.new(
-            unknown_account_message(journal.account_code, "journals[#{j_idx}].account_code", chart)
+          collector.add(AccountNotFoundError.new(
+            journal.account_code,
+            location:          "journals[#{j_idx}].account_code",
+            chart_of_accounts: chart
           ))
         end
 
@@ -115,12 +118,10 @@ module RockBooks
           entry.lines.each_with_index do |line, l_idx|
             next if chart.include?(line.account_code)
 
-            collector.add(Error.new(
-              unknown_account_message(
-                line.account_code,
-                "journals[#{j_idx}].entries[#{e_idx}].lines[#{l_idx}].account_code",
-                chart
-              )
+            collector.add(AccountNotFoundError.new(
+              line.account_code,
+              location:          "journals[#{j_idx}].entries[#{e_idx}].lines[#{l_idx}].account_code",
+              chart_of_accounts: chart
             ))
           end
 
@@ -130,12 +131,6 @@ module RockBooks
           stderr.puts "Warning: Journal '#{journal.short_name}' entry on #{entry.date} " \
             "references the journal's own account '#{journal.account_code}'; the amounts will net out."
         end
-      end
-
-      module_function def unknown_account_message(code, location, chart)
-        suggestions = chart.similar_codes(code).first(3)
-        hint = suggestions.empty? ? '' : ". Did you mean #{suggestions.map { |s| "'#{s}'" }.join(' or ')}?"
-        "Account code '#{code}' at #{location} not found in chart of accounts#{hint}"
       end
     end
   end

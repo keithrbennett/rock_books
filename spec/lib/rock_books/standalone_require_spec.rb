@@ -64,13 +64,23 @@ RSpec.describe 'requiring individual files on their own' do
     expect(stdout).to eq('documents,data')
   end
 
-  it "requiring 'rock_books' loads BookSetLoader, BookSetReporter, and Serialization::Serializer" do
+  it 'loads rock_books/serialization/data_loader on its own without circular require warnings' do
+    script = 'print RockBooks::Serialization::DataLoader::TOP_LEVEL_KEYS.first'
+    command = [RbConfig.ruby, '-w', '-I', lib_dir, '-r', 'rock_books/serialization/data_loader', '-e', script]
+    stdout, stderr, status = Open3.capture3(*command)
+    expect(status).to be_success, stderr
+    expect(stderr).not_to include('circular require')
+    expect(stdout).to eq('rockbooks_format_version')
+  end
+
+  it "requiring 'rock_books' loads BookSetLoader, BookSetReporter, Serializer, and DataLoader" do
     script = 'print [RockBooks.const_defined?(:BookSetLoader), ' \
       'RockBooks.const_defined?(:BookSetReporter), ' \
-      'RockBooks::Serialization.const_defined?(:Serializer)]'
+      'RockBooks::Serialization.const_defined?(:Serializer), ' \
+      'RockBooks::Serialization.const_defined?(:DataLoader)]'
     command = [RbConfig.ruby, '-I', lib_dir, '-r', 'rock_books', '-e', script]
     stdout, stderr, status = Open3.capture3(*command)
     expect(status).to be_success, stderr
-    expect(stdout).to eq('[true, true, true]')
+    expect(stdout).to eq('[true, true, true, true]')
   end
 end

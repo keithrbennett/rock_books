@@ -78,6 +78,8 @@ module RockBooks
       bs = BookSet.new(chart_of_accounts: chart, journals: [j])
 
       expect { described_class.validate_book_set(bs) }.to raise_error(MultipleErrors) { |err|
+        expect(err.errors.grep(AccountNotFoundError).size).to eq(2)
+        expect(err.errors.grep(DateRangeError).size).to eq(1)
         messages = err.errors.map(&:message)
         expect(messages).to include(
           match(/Account code 'missing_acct' at journals\[0\]\.account_code/),

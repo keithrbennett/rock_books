@@ -34,6 +34,11 @@ Ruby API below.
   `items` including comments/blank lines) and `content: 'data'` (pure
   accounting data only). YAML output (including `YAML.dump(book_set)`) contains
   no Ruby tags and loads with bare `YAML.safe_load`.
+* **Canonical JSON and YAML input loader:**
+  `RockBooks::Serialization::DataLoader` (`from_file`, `from_json`,
+  `from_yaml`, `from_hash`) loads and validates `BookSet` models from both
+  `'documents'` and `'data'` input files, collecting all validation errors with
+  JSON-path locations via `ErrorCollector`.
 
 #### Bug Fixes
 
