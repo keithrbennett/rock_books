@@ -73,14 +73,24 @@ RSpec.describe 'requiring individual files on their own' do
     expect(stdout).to eq('rockbooks_format_version')
   end
 
-  it "requiring 'rock_books' loads BookSetLoader, BookSetReporter, Serializer, and DataLoader" do
+  it 'loads rock_books/text/writer on its own without circular require warnings' do
+    script = 'print RockBooks::Text::Writer.invalid_description_line_reason("123 Main St")'
+    command = [RbConfig.ruby, '-w', '-I', lib_dir, '-r', 'rock_books/text/writer', '-e', script]
+    stdout, stderr, status = Open3.capture3(*command)
+    expect(status).to be_success, stderr
+    expect(stderr).not_to include('circular require')
+    expect(stdout).to eq('cannot start with a digit')
+  end
+
+  it "requiring 'rock_books' loads loader, reporter, serializer, data loader, and text writer" do
     script = 'print [RockBooks.const_defined?(:BookSetLoader), ' \
       'RockBooks.const_defined?(:BookSetReporter), ' \
       'RockBooks::Serialization.const_defined?(:Serializer), ' \
-      'RockBooks::Serialization.const_defined?(:DataLoader)]'
+      'RockBooks::Serialization.const_defined?(:DataLoader), ' \
+      'RockBooks::Text.const_defined?(:Writer)]'
     command = [RbConfig.ruby, '-I', lib_dir, '-r', 'rock_books', '-e', script]
     stdout, stderr, status = Open3.capture3(*command)
     expect(status).to be_success, stderr
-    expect(stdout).to eq('[true, true, true, true]')
+    expect(stdout).to eq('[true, true, true, true, true]')
   end
 end

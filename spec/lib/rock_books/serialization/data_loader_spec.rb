@@ -403,6 +403,7 @@ module RockBooks
           'Receipt: 01/foo.pdf',
           '@title: Fake',
           'short_name: fake',
+          "bad\0nul",
         ].each do |bad_desc|
           data = deep_copy(base_documents_hash)
           data['journals'][0]['items'][0]['description'] = bad_desc
@@ -419,6 +420,14 @@ module RockBooks
         bad_receipt['journals'][0]['items'][0]['receipts'] = ['  spaced.pdf  ']
         expect { described_class.from_hash(bad_receipt) }
           .to raise_error(Error, /Invalid receipt.*receipts\[0\]/)
+
+        nul_json_desc = sample_book_set.to_json.sub('Office Supplies', 'Office\\u0000Supplies')
+        expect { described_class.from_json(nul_json_desc) }
+          .to raise_error(Error, /valid UTF-8 without NUL bytes/)
+
+        nul_json_text = sample_book_set.to_json.sub('# Assets', '# \\u0000Assets')
+        expect { described_class.from_json(nul_json_text) }
+          .to raise_error(Error, /valid UTF-8 without NUL bytes/)
       end
 
       it 'reports AccountNotFoundError with DidYouMean suggestions, DateRangeError, and name conflicts' do

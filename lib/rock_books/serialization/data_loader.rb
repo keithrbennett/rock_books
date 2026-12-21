@@ -16,6 +16,7 @@ require_relative '../errors/error_collector'
 require_relative '../errors/transaction_not_balanced_error'
 require_relative '../helpers/parse_helper'
 require_relative '../text/chart_of_accounts_parser'
+require_relative '../text/writer'
 require_relative '../types/account'
 require_relative '../types/account_type'
 require_relative '../types/entry_line'
@@ -40,7 +41,6 @@ module RockBooks
 
       ISO_DATE_REGEX = /\A\d{4}-\d{2}-\d{2}\z/
       CANONICAL_AMOUNT_REGEX = /\A-?(?:0|[1-9]\d*)\.\d{2}\z/
-      DIRECTIVE_LINE_REGEX = /\A@[A-Za-z_][\w.-]*:/
 
       JournalMeta = Data.define(:short_name, :text_file_name, :filespec, :short_name_rejected) do
         def short_name_rejected? = short_name_rejected
@@ -899,21 +899,7 @@ module RockBooks
       end
 
       private def validate_description_line(line, location)
-        stripped = line.strip
-        reason = if stripped.empty?
-          'cannot be blank'
-        elsif /\A\d/.match?(stripped)
-          'cannot start with a digit'
-        elsif stripped.start_with?('#')
-          "cannot start with '#'"
-        elsif stripped.start_with?('Receipt:')
-          "cannot start with 'Receipt:' (store receipts in the 'receipts' array)"
-        elsif DIRECTIVE_LINE_REGEX.match?(stripped) ||
-            ParseHelper::MALFORMED_DOC_TYPE_REGEX.match?(stripped) ||
-            Journal::MALFORMED_DIRECTIVE_REGEX.match?(stripped)
-          'cannot resemble a document directive'
-        end
-
+        reason = Text::Writer.invalid_description_line_reason(line)
         add_error("Invalid description line at #{location}: #{reason} (#{line.inspect})") if reason
       end
 

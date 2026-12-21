@@ -37,7 +37,8 @@ module RockBooks
         raise Error, "Text block must be a String, got #{raw.class}."
       end
 
-      normalized = raw.gsub("\r\n", "\n")
+      utf8 = ensure_valid_utf8_no_nul(raw)
+      normalized = utf8.gsub("\r\n", "\n")
       if normalized.include?("\r")
         raise Error, 'Text block cannot contain bare carriage returns.'
       end
@@ -55,6 +56,21 @@ module RockBooks
 
         line.strip.empty? ? "\n" : "#{line}\n"
       end.join
+    end
+
+    private def ensure_valid_utf8_no_nul(raw)
+      unless raw.valid_encoding?
+        raise Error, 'Text block must be valid UTF-8 without NUL bytes.'
+      end
+
+      encoded = (raw.encoding == Encoding::UTF_8) ? raw : raw.encode(Encoding::UTF_8)
+      if encoded.include?("\0")
+        raise Error, 'Text block must be valid UTF-8 without NUL bytes.'
+      end
+
+      encoded
+    rescue EncodingError
+      raise Error, 'Text block must be valid UTF-8 without NUL bytes.'
     end
   end
 end

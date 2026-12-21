@@ -39,6 +39,12 @@ Ruby API below.
   `from_yaml`, `from_hash`) loads and validates `BookSet` models from both
   `'documents'` and `'data'` input files, collecting all validation errors with
   JSON-path locations via `ErrorCollector`.
+* **Canonical plain-text writer:** `RockBooks::Text::Writer`
+  (`format_chart_of_accounts`, `format_journal`, `write_book_set`) regenerates
+  `.txt` input files from a `BookSet` (or individual documents) with full
+  `YYYY-MM-DD` dates, lowercase account type words, one-account short form for
+  single-line regular entries, verbatim `TextBlock` comments/spacing, and
+  optional readable `default_spacing: true` for documents with no `TextBlock`s.
 
 #### Bug Fixes
 
