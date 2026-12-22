@@ -151,10 +151,27 @@ module RockBooks
         failures << 'text writer: reparsed to_json != original' unless model_txt.to_json == json1
       end
 
+      # 5. Chained cross-format round-trip: JSON -> text -> YAML -> text -> JSON
+      Dir.mktmpdir('rock_books_chain') do |chain_root|
+        txt1_dir = File.join(chain_root, 'txt1')
+        txt2_dir = File.join(chain_root, 'txt2')
+
+        Text::Writer.write_book_set(model_json, txt1_dir)
+        from_txt1 = BookSetLoader.load(txt1_dir)
+        from_yaml_mid = Serialization::DataLoader.from_yaml(from_txt1.to_yaml, stderr: StringIO.new)
+        Text::Writer.write_book_set(from_yaml_mid, txt2_dir)
+        from_txt2 = BookSetLoader.load(txt2_dir)
+
+        failures << 'chained JSON->text->YAML->text->JSON: model != original' unless from_txt2 == model1
+        unless from_txt2.to_json == json1
+          failures << 'chained JSON->text->YAML->text->JSON: JSON != original'
+        end
+      end
+
       if failures.empty?
-        stdout.puts "OK: #{input_dir} (#{model1.chart_of_accounts.accounts.size} accounts, " \
+        stdout.puts "OK: #{input_dir} (#{model1.chart_of_accounts.accounts.size} accts, " \
           "#{model1.journals.size} journals, #{model1.all_entries.size} entries) " \
-          'passed documents JSON/YAML, data JSON/YAML, and text round-trip checks.'
+          '— all round-trip checks passed.'
         true
       else
         failures.each { |msg| stderr.puts "FAIL: #{msg}" }

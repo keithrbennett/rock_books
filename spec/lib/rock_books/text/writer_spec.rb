@@ -352,9 +352,7 @@ module RockBooks
         )
         expect(rt_status).to be_success, rt_err
         expect(rt_out).to include('OK:')
-        expect(rt_out).to include(
-          'passed documents JSON/YAML, data JSON/YAML, and text round-trip checks.'
-        )
+        expect(rt_out).to include('— all round-trip checks passed.')
 
         Dir.mktmpdir do |empty_dir|
           _out, err, status = Open3.capture3(RbConfig.ruby, script_path, 'round-trip', empty_dir)
