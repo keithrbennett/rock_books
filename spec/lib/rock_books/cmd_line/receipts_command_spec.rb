@@ -54,13 +54,25 @@ RSpec.describe RockBooks::ReceiptsCommand do
 
   [nil, 'z'].each do |option|
     it "rejects the option #{option.inspect} before getting any data, raising only in non-interactive mode" do
-      message = /Invalid option for receipts/
+      expected = described_class::INVALID_OPTION_MESSAGE
       get_entries = -> { raise 'The entries should not be requested.' }
       expect(RockBooks::ReceiptsReportData).not_to receive(:new)
 
       expect { command(interactive_mode: false).call(option, &get_entries) }
-        .to raise_error(RockBooks::Error, message)
-      expect { command(interactive_mode: true).call(option, &get_entries) }.to output(message).to_stdout
+        .to raise_error(RockBooks::Error, expected)
+      expect { command(interactive_mode: true).call(option, &get_entries) }
+        .to output("#{expected}\n").to_stdout
     end
+  end
+
+  it 'lists each valid receipt option on its own line in the invalid option message' do
+    expect(described_class::INVALID_OPTION_MESSAGE.lines.map(&:chomp)).to eq([
+      'Invalid option for receipts. Must be one of:',
+      "  'a' - all",
+      "  'm' - missing",
+      "  'e' - existing",
+      "  'u' - unused",
+      "  'x' - errors (missing/unused)",
+    ])
   end
 end

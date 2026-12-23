@@ -18,9 +18,14 @@ module RockBooks
       'x' => %i[missing unused],
     }.freeze
 
-    INVALID_OPTION_MESSAGE = 'Invalid option for receipts. ' \
-      "Must be 'a' for all, 'm' for missing, 'e' for existing, 'u' for unused, " \
-      "or 'x' for errors (missing/unused)."
+    INVALID_OPTION_MESSAGE = <<~MESSAGE.chomp.freeze
+      Invalid option for receipts. Must be one of:
+        'a' - all
+        'm' - missing
+        'e' - existing
+        'u' - unused
+        'x' - errors (missing/unused)
+    MESSAGE
 
     def initialize(receipt_dir:, interactive_mode:)
       @receipt_dir = receipt_dir
