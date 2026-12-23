@@ -45,6 +45,12 @@ Ruby API below.
   `YYYY-MM-DD` dates, lowercase account type words, one-account short form for
   single-line regular entries, verbatim `TextBlock` comments/spacing, and
   optional readable `default_spacing: true` for documents with no `TextBlock`s.
+* **Canonical `"content": "results"` JSON/YAML serializer:**
+  `RockBooks::Serialization::ResultsSerializer` (`to_h`, `to_json`, `to_yaml`,
+  `from_run`, `run_to_json`, `run_to_yaml`) serializes pure `"data"` inputs
+  together with computed results (`expanded_entries`, chart-ordered
+  `account_totals` and `journal_totals`, `income_statement`, `balance_sheet`,
+  and optional `receipts`).
 
 #### Bug Fixes
 
