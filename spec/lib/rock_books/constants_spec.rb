@@ -105,6 +105,29 @@ RSpec.describe RockBooks do
         real_dir = File.realpath(real_sub)
         expect(described_class.canonical_path(File.join(link_sub, 'future', 'reports.json')))
           .to eq(File.join(real_dir, 'future', 'reports.json'))
+
+        # `..` after a symlink resolves relative to the symlink target, not lexically.
+        nested = File.join(real_sub, 'nested')
+        Dir.mkdir(nested)
+        nested_link = File.join(dir, 'nested_link')
+        File.symlink(nested, nested_link)
+        expect(described_class.canonical_path(File.join(nested_link, '..', 'sibling.json')))
+          .to eq(File.join(real_dir, 'sibling.json'))
+        expect(described_class.canonical_path(Pathname.new(File.join(nested_link, '..', 'future', 'a.json'))))
+          .to eq(File.join(real_dir, 'future', 'a.json'))
+
+        # Tilde expansion only expands the leading '~' segment, preserving symlink/.. semantics.
+        original_home = ENV['HOME'] # rubocop:disable Style/EnvHome
+        begin
+          ENV['HOME'] = dir
+          expect(described_class.canonical_path('~/nested_link/../sibling.json'))
+            .to eq(File.join(real_dir, 'sibling.json'))
+        ensure
+          ENV['HOME'] = original_home
+        end
+
+        expect { described_class.expand_tilde_prefix('~no_such_rockbooks_user_xyz/out.json') }
+          .to raise_error(RockBooks::Error, /Invalid path/)
       end
     end
   end

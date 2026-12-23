@@ -23,6 +23,7 @@ module RockBooks
   FORMAT_VERSION       = 1
   DEFAULT_INPUT_DIR    = './rockbooks-inputs'
   DEFAULT_OUTPUT_DIR   = './rockbooks-reports'
+  DEFAULT_EXPORT_DIR   = './rockbooks-exports'
   DEFAULT_RECEIPT_DIR  = './receipts'
   DEFAULT_EXTRA_LINE_ENABLED = true
   SINGLE_ACCT_SUBDIR   = 'single-account'
@@ -126,12 +127,28 @@ module RockBooks
       DATA_FILE_EXTENSIONS.include?(File.extname(path).b.downcase)
   end
 
+  # Expands a leading '~' or '~user' segment without lexically collapsing '..'
+  # segments that follow symlinks. Raises RockBooks::Error for an unknown user.
+  def self.expand_tilde_prefix(path)
+    return path unless path.start_with?('~')
+
+    first, rest = path.split('/', 2)
+    home = File.expand_path(first)
+    rest ? File.join(home, rest) : home
+  rescue ArgumentError => e
+    require_relative 'errors/error'
+    raise Error, "Invalid path '#{path}': #{e.message}."
+  end
+
   # Resolves symlinks along the longest existing ancestor of `path` so that paths
-  # not yet created can still be compared reliably against existing files or directories.
+  # not yet created (and `..` segments following symlinks) can be compared reliably
+  # against existing files or directories.
   def self.canonical_path(path)
-    expanded = File.expand_path(path)
+    path = path.to_path if path.respond_to?(:to_path)
+    expanded = expand_tilde_prefix(path)
+    current = expanded.start_with?('/') ? expanded : File.join(Dir.pwd, expanded)
+
     tail = []
-    current = expanded
     until File.exist?(current)
       parent = File.dirname(current)
       break if parent == current
@@ -139,8 +156,9 @@ module RockBooks
       tail.unshift(File.basename(current))
       current = parent
     end
+
     resolved = File.exist?(current) ? File.realpath(current) : current
-    tail.empty? ? resolved : File.join(resolved, *tail)
+    tail.empty? ? resolved : File.expand_path(File.join(resolved, *tail))
   end
 
   # Returns true when `target_path` resolves to the same path or inode (including via

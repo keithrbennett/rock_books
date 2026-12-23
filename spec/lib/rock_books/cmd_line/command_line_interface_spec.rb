@@ -459,7 +459,7 @@ RSpec.describe RockBooks::CommandLineInterface do
         ARGV.replace(['-i', sample_input_dir, '-o', sample_input_dir, '-r', sample_receipt_dir,
           '--no-receipts', '-s', '-v', '-h'])
         opts = nil
-        expect { opts = described_class.new.parse_command_line }.to output(/Run Options:/).to_stdout
+        expect { opts = described_class.new.parse_command_line }.to output(/Run Options:/).to_stderr
 
         expect(opts.input_dir).to eq(File.expand_path(sample_input_dir))
         expect(opts.output_dir).to eq(File.expand_path(sample_input_dir))
@@ -582,7 +582,7 @@ RSpec.describe RockBooks::CommandLineInterface do
             ARGV.replace([*bad_args, '-v', *cmd_args])
             expect do
               expect { described_class.new.parse_command_line }.to raise_error(RockBooks::FormatError)
-            end.not_to output(/Run Options:/).to_stdout
+            end.not_to output(/Run Options:/).to_stderr
           end
         end
 
@@ -653,6 +653,95 @@ RSpec.describe RockBooks::CommandLineInterface do
             .to eq(normalize.(File.join(txt_out, 'txt', 'balance_sheet.txt')))
           expect(normalize.(File.join(yaml_out, 'txt', 'income_statement.txt')))
             .to eq(normalize.(File.join(txt_out, 'txt', 'income_statement.txt')))
+        end
+      ensure
+        ARGV.replace(original_argv)
+        ENV['ROCKBOOKS_OPTIONS'] = original_env
+      end
+    end
+
+    it 'parses --content and --[no-]default_spacing and runs export_data via CLI and shell' do
+      original_argv = ARGV.dup
+      original_env = ENV['ROCKBOOKS_OPTIONS']
+      begin
+        ENV.delete('ROCKBOOKS_OPTIONS')
+
+        ARGV.replace(['--content', 'DATA', 'exp', 'json'])
+        opts = described_class.new.parse_command_line
+        expect(opts.export_content).to eq('data')
+        expect(opts.default_spacing).to be_nil
+
+        ARGV.replace(['--default_spacing', 'exp', 'txt'])
+        expect(described_class.new.parse_command_line.default_spacing).to be true
+
+        ARGV.replace(['--no-default_spacing', 'exp', 'txt'])
+        expect(described_class.new.parse_command_line.default_spacing).to be false
+
+        ARGV.replace(['--content', 'results', 'exp', 'json'])
+        expect { described_class.new.parse_command_line }
+          .to raise_error(OptionParser::InvalidArgument, /documents, data/)
+
+        # CLI export_data does not require receipts directory, ignores -f, and keeps -v off stdout.
+        Dir.mktmpdir do |dir|
+          ENV['ROCKBOOKS_OPTIONS'] = '-f pdf'
+          ARGV.replace(['-v', '-i', sample_input_dir, '-r', '/no/such/receipts', 'exp', 'json', '-'])
+          _result, out, err = capture_output { described_class.new.call }
+          expect(err).to include('Run Options:')
+          expect(JSON.parse(out)['content']).to eq('documents')
+
+          yaml_out = File.join(dir, 'data.yaml')
+          ARGV.replace([
+            '-i', sample_input_dir, '-r', '/no/such/receipts',
+            '--content', 'data', 'export_data', 'yaml', yaml_out
+          ])
+          expect { described_class.new.call }.to output("Wrote #{yaml_out}\n").to_stdout
+          expect(YAML.safe_load_file(yaml_out)['content']).to eq('data')
+
+          txt_out = File.join(dir, 'regenerated-txt')
+          ARGV.replace([
+            '-i', yaml_out, '-r', '/no/such/receipts', '--default_spacing', 'exp', 'txt', txt_out
+          ])
+          expect { described_class.new.call }.to output("Wrote 4 file(s) to #{txt_out}\n").to_stdout
+          expect(RockBooks::BookSetLoader.load(txt_out).journals.size).to eq(3)
+
+          # Mismatched CLI flags fail cleanly with a non-zero exit.
+          ARGV.replace(['-i', sample_input_dir, '--content', 'data', 'exp', 'txt', File.join(dir, 'bad')])
+          expect do
+            expect { described_class.new.call }.to raise_error(SystemExit)
+          end.to output(/not valid for 'txt'/).to_stderr
+
+          # Interactive shell dispatch with **kwargs forwarding, startup flags, and clean error output.
+          shell_opts = OpenStruct.new(
+            input_dir:         sample_input_dir,
+            output_dir:        dir,
+            receipt_dir:       sample_receipt_dir,
+            extra_output_line: true,
+            do_receipts:       false,
+            export_content:    'data',
+            interactive_mode:  true
+          )
+          cli = RockBooks::CommandLineInterface.new(shell_opts)
+          expect(cli).to respond_to(:exp, :export_data)
+
+          shell_json = File.join(dir, 'shell-data.json')
+          expect(cli.exp(:json, shell_json)).to eq(shell_json)
+          expect(JSON.parse(File.read(shell_json))['content']).to eq('data')
+
+          shell_txt = File.join(dir, 'shell-txt')
+          written = cli.export_data(:txt, shell_txt, default_spacing: false)
+          expect(written.size).to eq(4)
+
+          stdout_return = nil
+          expect { stdout_return = cli.exp(:json, '-', content: 'documents') }
+            .to output(/"content": "documents"/).to_stdout
+          expect(stdout_return).to be_nil
+
+          expect { expect(cli.exp(:yml)).to be_nil }
+            .to output(/Unsupported export format :yml/).to_stderr
+          expect { expect(cli.exp(:txt, '-')).to be_nil }
+            .to output(/Stdout destination '-' is not supported for 'txt'/).to_stderr
+          expect { expect(cli.exp(:txt, shell_txt, content: 'data')).to be_nil }
+            .to output(/not valid for 'txt'/).to_stderr
         end
       ensure
         ARGV.replace(original_argv)

@@ -8,6 +8,7 @@ require_relative '../constants'
 require_relative '../errors/error'
 require_relative '../documents/book_set'
 require_relative '../reports/output_formats'
+require_relative '../serialization/serializer'
 require_relative 'command_line_interface'
 
 module RockBooks
@@ -111,6 +112,24 @@ module RockBooks
           options.verbose_mode = v
         end
 
+        parser.on('', '--content KIND',
+          'Export content kind for export_data (documents or data), default: documents') do |v|
+          normalized = v.b.strip.downcase
+          unless Serialization::Serializer::CONTENT_KINDS.include?(normalized)
+            raise OptionParser::InvalidArgument.new(
+              v.inspect,
+              "(must be one of: #{Serialization::Serializer::CONTENT_KINDS.join(', ')})"
+            )
+          end
+
+          options.export_content = normalized
+        end
+
+        parser.on('', '--[no-]default_spacing',
+          'Add blank lines in export_data txt output when documents have no comments/spacing') do |v|
+          options.default_spacing = v
+        end
+
         parser.on('', '--[no-]receipts', 'Include report on existing and missing receipts.') do |v|
           options.do_receipts = v
         end
@@ -125,8 +144,8 @@ module RockBooks
       end
 
       if options.verbose_mode
-        puts 'Run Options:'
-        ap options.to_h
+        $stderr.puts 'Run Options:'
+        $stderr.puts options.to_h.ai
       end
 
       options

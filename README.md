@@ -118,6 +118,8 @@ Command Line Switches:        [rock-books version x.y.z at https://github.com/ke
 -r, --receipt_dir DIR         receipts directory, default: './receipts'
 -s, --shell                   run in shell mode
 -v, --[no-]verbose            verbose mode
+    --content KIND            export_data content kind (documents or data), default: documents
+    --[no-]default_spacing    add blank lines in export_data txt output when no comments/spacing
     --[no-]receipts           include or disable receipt reporting and validation
 
 Commands:
@@ -125,6 +127,7 @@ Commands:
 rec[eipts]                - receipts: a/:a all, m/:m missing, e/:e existing, u/:u unused, x/:x errors
 rep[orts]                 - return an OpenStruct containing all reports (interactive shell mode only)
 w[rite_reports]           - write reports to the output directory (see -o, -f; shell accepts formats)
+exp[ort_data]             - export inputs: exp FORMAT [DEST] (json, yaml, txt; '-' for json/yaml stdout)
 c[hart_of_accounts]       - chart of accounts
 che[ck]                   - check the input files, reporting all errors, without writing reports
 h[elp]                    - prints this help

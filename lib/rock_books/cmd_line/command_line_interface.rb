@@ -10,6 +10,7 @@ require_relative '../reports/book_set_reporter'
 require_relative '../reports/helpers/text_report_helper'
 require_relative '../reports/output_formats'
 require_relative '../helpers/book_set_loader'
+require_relative 'data_exporter'
 require_relative 'help_text'
 require_relative 'receipts_command'
 require_relative 'run_options_validator'
@@ -61,9 +62,11 @@ module RockBooks
       # The command to show the project page does not use the directories.
       return if find_command_action(ARGV[0]) == find_command_action('proj')
 
-      # The check command does not use the receipts directory.
-      checking = !interactive_mode && find_command_action(ARGV[0]) == find_command_action('check')
-      RunOptionsValidator.validate(options, uses_receipts: !checking)
+      # The check and export_data commands do not use the receipts directory.
+      action = find_command_action(ARGV[0])
+      uses_receipts = interactive_mode ||
+        ![find_command_action('check'), find_command_action('exp')].include?(action)
+      RunOptionsValidator.validate(options, uses_receipts: uses_receipts)
     end
 
     def print_help
@@ -112,7 +115,7 @@ module RockBooks
     end
 
     # Look up the command name and, if found, run it. If not, execute the passed block.
-    def attempt_command_action(command, *, &error_handler_block)
+    def attempt_command_action(command, *, **, &error_handler_block)
       no_command_specified = command.nil?
       command = 'help' if no_command_specified
 
@@ -120,7 +123,7 @@ module RockBooks
       result = nil
 
       if action
-        result = action.(*)
+        result = action.(*, **)
       else
         error_handler_block.call
         nil
@@ -133,8 +136,8 @@ module RockBooks
     end
 
     # For use by the shell when the user types the DSL commands
-    def method_missing(method_name, *method_args)
-      attempt_command_action(method_name.to_s, *method_args) do
+    def method_missing(method_name, *method_args, **kwargs)
+      attempt_command_action(method_name.to_s, *method_args, **kwargs) do
         puts(%("#{method_name}" is not a valid command or option. ) \
           << 'If you intend for this to be a string literal, ' \
           << 'use quotes or %q{}/%Q{}.')
@@ -245,6 +248,16 @@ module RockBooks
       ).call(options.first) { all_entries }
     end
 
+    def cmd_exp(*args, **kwargs)
+      DataExporter.new(run_options: run_options, interactive_mode: interactive_mode)
+        .call(*args, **kwargs) { book_set }
+    rescue Error => e
+      raise unless interactive_mode
+
+      $stderr.puts e.message
+      nil
+    end
+
     def cmd_w(*args)
       formats = resolve_w_formats(args)
       used_default = args.empty? && startup_formats.nil?
@@ -266,7 +279,9 @@ module RockBooks
       @commands ||= [
         Command.new('rec',  'receipts',          ->(*options)  { cmd_rec(options)  }, takes_args: true),
         Command.new('rep',  'reports',           ->(*_options) { cmd_rep           }),
-        Command.new('w',    'write_reports',     ->(*options)  { cmd_w(*options)   }),
+        Command.new('w',    'write_reports',     ->(*options)        { cmd_w(*options)        }),
+        Command.new('exp',  'export_data',       ->(*args, **kwargs) { cmd_exp(*args, **kwargs) },
+          takes_args: true),
         Command.new('c',    'chart_of_accounts', ->(*_options) { cmd_c             }),
         Command.new('jo',   'journals',          ->(*_options) { cmd_j             }),
         Command.new('che',  'check',             ->(*_options) { cmd_check         }),
