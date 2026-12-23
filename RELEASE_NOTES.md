@@ -48,6 +48,10 @@ Ruby API below.
   `YYYY-MM-DD` dates, lowercase account type words, one-account short form for
   single-line regular entries, verbatim `TextBlock` comments/spacing, and
   optional readable `default_spacing: true` for documents with no `TextBlock`s.
+* **Canonical JSON and YAML input files via `-i` / `--input`:** `-i` /
+  `--input` and `BookSetLoader.load` now accept either a directory of `.txt`
+  files (as before) or a single `.json`, `.yaml`, or `.yml` file in canonical
+  `'documents'` or `'data'` format.
 * **Canonical `"content": "results"` JSON/YAML serializer:**
   `RockBooks::Serialization::ResultsSerializer` (`to_h`, `to_json`, `to_yaml`,
   `from_run`, `run_to_json`, `run_to_yaml`) serializes pure `"data"` inputs
@@ -79,6 +83,11 @@ Ruby API below.
   reports, so existing `pdf/` and `txt/` directories from earlier runs remain
   on disk and will no longer be updated unless you select those formats; remove
   them if you no longer need them.
+* **`--input_dir` renamed to `--input`:** the long option for `-i` is now
+  `--input` (accepting either a `.txt` directory or a `.json`, `.yaml`, or
+  `.yml` file). `--input_dir` is no longer accepted, so update any scripts,
+  aliases, or `ROCKBOOKS_OPTIONS` values to use `--input` or `-i`. The short
+  `-i` option and internal `run_options.input_dir` attribute are unchanged.
 * **Unexpected command arguments rejected:** on the command line, commands that
   take no arguments (all commands except `receipts`, including `w`, `check`,
   `c`, `jo`, `h`, `proj`, and `rel`) now reject extra arguments as a
@@ -139,9 +148,10 @@ Ruby API below.
   and `items`) and no longer compares `chart_of_accounts`. `Journal.from_string`
   and `Journal.from_file` now require complete headers (`@doc_type`, `@title`,
   `@short_name`, plus `@account_code` on regular journals). `BookSetLoader.load`
-  accepts either a directory path string or a `run_options` object.
-  `ReportContext.new` accepts an optional `extra_output_line:` keyword
-  defaulting to `RockBooks::DEFAULT_EXTRA_LINE_ENABLED`.
+  accepts a `.txt` directory path, a `.json`/`.yaml`/`.yml` file path, a
+  `Pathname`, or a `run_options` object. `ReportContext.new` accepts an optional
+  `extra_output_line:` keyword defaulting to
+  `RockBooks::DEFAULT_EXTRA_LINE_ENABLED`.
 * **Legacy Ruby-tagged YAML / JSON serialization removed:** old
   `!ruby/struct:RockBooks::AcctAmount` and `JournalEntry` YAML dumps (including
   pre-v0.13 Float dumps) are no longer loadable, `AcctAmount` is immutable, and

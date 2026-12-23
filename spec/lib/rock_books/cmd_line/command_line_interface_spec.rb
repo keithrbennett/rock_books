@@ -34,7 +34,7 @@ RSpec.describe RockBooks::CommandLineInterface do
           receipt_dir: '/no/such/receipts')
         expect do
           described_class.new(opts)
-        end.to raise_error(RockBooks::Error, /Input directory.*does not exist/)
+        end.to raise_error(RockBooks::Error, /Input path.*does not exist/)
       end
     end
 
@@ -394,27 +394,32 @@ RSpec.describe RockBooks::CommandLineInterface do
         end
 
         {
-          %w[-i --input_dir]   => 'input',
-          %w[-o --output_dir]  => 'output',
-          %w[-r --receipt_dir] => 'receipt',
-        }.each do |(short, long), name|
+          %w[-i --input]       => ['input path', 'PATH'],
+          %w[-o --output_dir]  => ['output directory', 'DIR'],
+          %w[-r --receipt_dir] => ['receipt directory', 'DIR'],
+        }.each do |(short, long), (description, placeholder)|
           # Blank values, in the separate-argument forms and the attached forms
           # (e.g. --output_dir="$UNSET" and -o="$UNSET"; OptionParser passes the latter as "=").
           ['', '   '].each do |blank|
             [[short, blank], [long, blank], ["#{long}=#{blank}"], ["#{short}=#{blank}"]].each do |args|
-              expect_invalid.(args, /#{name} directory must not be blank/)
+              expect_invalid.(args, /#{description} must not be blank/)
             end
           end
 
           # The short attached form passes "=DIR"; it is rejected, not created as "=DIR",
           # as is any value starting with '=' (the handler cannot tell the forms apart).
           # The message names the option's own forms and the ./=NAME workaround.
-          forms = "use #{short} DIR, #{short}DIR, or #{long}=DIR"
-          equals_message = %r{#{name} directory must not start with '='; #{forms} .*\./=NAME}
+          forms = "use #{short} #{placeholder}, #{short}#{placeholder}, or #{long}=#{placeholder}"
+          equals_message = %r{#{description} must not start with '='; #{forms} .*\./=NAME}
           [["#{short}=x"], ["#{long}==x"], [short, '=x'], [long, '=x']].each do |args|
             expect_invalid.(args, equals_message)
           end
         end
+
+        # The old --input_dir long option has been renamed to --input.
+        ARGV.replace(['--input_dir', sample_input_dir, 'check'])
+        expect { described_class.new.parse_command_line }
+          .to raise_error(OptionParser::InvalidOption, /--input_dir/)
 
         # The ./=NAME workaround is accepted.
         ARGV.replace(['-o', './=x', 'c'])
@@ -502,7 +507,7 @@ RSpec.describe RockBooks::CommandLineInterface do
           expect do
             expect { described_class.new.call }.to raise_error(SystemExit)
           end.to output(
-            a_string_matching(/\A-+\nInput directory.*does not exist/m)
+            a_string_matching(/\A-+\nInput path.*does not exist/m)
               .and(satisfy { |s| !/\.rb:\d+/.match?(s) })
           ).to_stderr
         end
@@ -613,6 +618,42 @@ RSpec.describe RockBooks::CommandLineInterface do
         ENV['ROCKBOOKS_OPTIONS'] = '-s'
         ARGV.replace(['-h'])
         expect { described_class.new.call }.to output(/Command Line Switches/).to_stdout
+      ensure
+        ARGV.replace(original_argv)
+        ENV['ROCKBOOKS_OPTIONS'] = original_env
+      end
+    end
+
+    it 'accepts .json and .yaml input files via -i/--input for check and write_reports' do
+      original_argv = ARGV.dup
+      original_env = ENV['ROCKBOOKS_OPTIONS']
+      begin
+        ENV.delete('ROCKBOOKS_OPTIONS')
+        book_set = RockBooks::BookSetLoader.load(sample_input_dir)
+        Dir.mktmpdir do |dir|
+          json_file = File.join(dir, 'books.json')
+          yaml_file = File.join(dir, 'books.yaml')
+          File.write(json_file, book_set.to_json(content: 'documents'))
+          File.write(yaml_file, book_set.to_yaml(content: 'data'))
+
+          ARGV.replace(['--input', json_file, 'check'])
+          expect { described_class.new.call }.to output(/No errors found in 3 journal\(s\)/).to_stdout
+
+          txt_out = File.join(dir, 'out-txt')
+          yaml_out = File.join(dir, 'out-yaml')
+          ARGV.replace(['-i', sample_input_dir, '-r', sample_receipt_dir, '-o', txt_out, '-f', 'txt', 'w'])
+          suppress_output { described_class.new.call }
+
+          ARGV.replace(['-i', yaml_file, '-r', sample_receipt_dir, '-o', yaml_out, '-f', 'txt', 'w'])
+          suppress_output { described_class.new.call }
+
+          # Strip the generated timestamp line so reports from .txt and .yaml inputs compare identically.
+          normalize = ->(path) { File.read(path).sub(/^Report generated: .*/, 'Report generated: TIME') }
+          expect(normalize.(File.join(yaml_out, 'txt', 'balance_sheet.txt')))
+            .to eq(normalize.(File.join(txt_out, 'txt', 'balance_sheet.txt')))
+          expect(normalize.(File.join(yaml_out, 'txt', 'income_statement.txt')))
+            .to eq(normalize.(File.join(txt_out, 'txt', 'income_statement.txt')))
+        end
       ensure
         ARGV.replace(original_argv)
         ENV['ROCKBOOKS_OPTIONS'] = original_env

@@ -254,6 +254,8 @@ module RockBooks
           '(it is a file, or a symlink to something other than a directory).'
       end
 
+      guard_fixed_output_paths
+
       FileUtils.mkdir_p(output_dir)
       formats.each do |fmt|
         next unless fmt.subdir
@@ -273,11 +275,38 @@ module RockBooks
       raise Error, "Report directory tree under '#{output_dir}' could not be checked or created: #{e.message}"
     end
 
+    private def input_file_path
+      return @input_file_path if defined?(@input_file_path)
+
+      input_path = run_options.respond_to?(:input_dir) ? run_options.input_dir : nil
+      input_path = input_path.to_path if input_path.respond_to?(:to_path)
+      @input_file_path = if input_path.is_a?(String) &&
+          !input_path.include?("\0") && File.file?(input_path)
+        input_path
+      end
+    end
+
+    private def guard_fixed_output_paths
+      formats.each do |fmt|
+        path = fmt.fixed_output_path(output_dir)
+        guard_not_overwriting_input_file(path) if path
+      end
+    end
+
+    private def guard_not_overwriting_input_file(target_path)
+      input_path = input_file_path
+      return unless input_path
+      return unless RockBooks.same_file_target?(target_path, input_path)
+
+      raise Error, "Refusing to overwrite input file '#{run_options.input_dir}'."
+    end
+
     # Writes content (already rendered) to filespec, converting a write failure
     # (e.g. an unwritable output tree or a full disk) into a RockBooks::Error.
     # Taking the rendered OutputFile keeps rendering, which can fail for other
     # reasons (such as a missing template or font), out of the rescue.
     private def write_output_file(output_file)
+      guard_not_overwriting_input_file(output_file.path)
       if output_file.binary
         File.binwrite(output_file.path, output_file.content)
       else

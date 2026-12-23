@@ -48,8 +48,8 @@ module RockBooks
 
       class << self
         def from_file(path, stderr: $stderr)
-          ext = File.extname(path).downcase
-          unless %w[.json .yaml .yml].include?(ext)
+          ext = File.extname(path).b.downcase
+          unless DATA_FILE_EXTENSIONS.include?(ext)
             raise Error, "Unsupported input file extension '#{ext}' for '#{path}'. " \
               'Expected .json, .yaml, or .yml.'
           end

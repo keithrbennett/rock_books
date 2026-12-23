@@ -113,7 +113,7 @@ Command Line Switches:        [rock-books version x.y.z at https://github.com/ke
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: true
 -f, --format FORMATS          output formats (html, pdf, txt, json, yaml, or clear), repeatable, default: html
 -h, --help                    show this help
--i, --input_dir DIR           input directory specification, default: './rockbooks-inputs'
+-i, --input PATH              input directory (.txt) or .json/.yaml/.yml file, default: './rockbooks-inputs'
 -o, --output_dir DIR          output (reports) directory specification, default: './rockbooks-reports'
 -r, --receipt_dir DIR         receipts directory, default: './receipts'
 -s, --shell                   run in shell mode

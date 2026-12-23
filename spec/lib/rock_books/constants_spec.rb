@@ -74,6 +74,41 @@ RSpec.describe RockBooks do
     end
   end
 
+  describe '.data_file_path? and .canonical_path' do
+    it 'recognizes existing .json, .yaml, and .yml regular files and resolves ancestor symlinks' do
+      require 'pathname'
+      require 'tmpdir'
+
+      Dir.mktmpdir do |dir|
+        json_file = File.join(dir, 'books.JSON')
+        yml_file = File.join(dir, 'books.yml')
+        txt_file = File.join(dir, 'notes.txt')
+        json_dir = File.join(dir, 'dir.json')
+        File.write(json_file, '{}')
+        File.write(yml_file, '{}')
+        File.write(txt_file, 'hi')
+        Dir.mkdir(json_dir)
+
+        expect(described_class.data_file_path?(json_file)).to be true
+        expect(described_class.data_file_path?(Pathname.new(yml_file))).to be true
+        expect(described_class.data_file_path?(txt_file)).to be false
+        expect(described_class.data_file_path?(json_dir)).to be false
+        expect(described_class.data_file_path?(File.join(dir, 'missing.json'))).to be false
+        expect(described_class.data_file_path?("bad\0.json")).to be false
+        expect(described_class.data_file_path?(nil)).to be false
+
+        real_sub = File.join(dir, 'real')
+        link_sub = File.join(dir, 'link')
+        Dir.mkdir(real_sub)
+        File.symlink(real_sub, link_sub)
+
+        real_dir = File.realpath(real_sub)
+        expect(described_class.canonical_path(File.join(link_sub, 'future', 'reports.json')))
+          .to eq(File.join(real_dir, 'future', 'reports.json'))
+      end
+    end
+  end
+
   describe 'loading without Bundler' do
     # Keeps the bundle's gem directories (e.g. vendor/bundle in CI) visible to the child process by default,
     # but without Bundler, so RubyGems itself must choose which bigdecimal to activate.

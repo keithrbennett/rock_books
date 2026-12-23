@@ -20,13 +20,14 @@ end
 require 'bigdecimal'
 
 module RockBooks
-  FORMAT_VERSION      = 1
-  DEFAULT_INPUT_DIR   = './rockbooks-inputs'
-  DEFAULT_OUTPUT_DIR  = './rockbooks-reports'
-  DEFAULT_RECEIPT_DIR = './receipts'
+  FORMAT_VERSION       = 1
+  DEFAULT_INPUT_DIR    = './rockbooks-inputs'
+  DEFAULT_OUTPUT_DIR   = './rockbooks-reports'
+  DEFAULT_RECEIPT_DIR  = './receipts'
   DEFAULT_EXTRA_LINE_ENABLED = true
-  SINGLE_ACCT_SUBDIR  = 'single-account'
-  ZERO                = BigDecimal('0')
+  SINGLE_ACCT_SUBDIR   = 'single-account'
+  DATA_FILE_EXTENSIONS = %w[.json .yaml .yml].freeze
+  ZERO                 = BigDecimal('0')
 
   # Coerces and validates a monetary input amount as a finite, whole-cent BigDecimal.
   # Rejects Floats, sub-cent precision, non-finite values, and non-plain strings.
@@ -115,6 +116,39 @@ module RockBooks
 
   def self.receipts_enabled?(run_options)
     !run_options.respond_to?(:do_receipts) || run_options.do_receipts != false
+  end
+
+  def self.data_file_path?(path)
+    path = path.to_path if path.respond_to?(:to_path)
+    path.is_a?(String) &&
+      !path.include?("\0") &&
+      File.file?(path) &&
+      DATA_FILE_EXTENSIONS.include?(File.extname(path).b.downcase)
+  end
+
+  # Resolves symlinks along the longest existing ancestor of `path` so that paths
+  # not yet created can still be compared reliably against existing files or directories.
+  def self.canonical_path(path)
+    expanded = File.expand_path(path)
+    tail = []
+    current = expanded
+    until File.exist?(current)
+      parent = File.dirname(current)
+      break if parent == current
+
+      tail.unshift(File.basename(current))
+      current = parent
+    end
+    resolved = File.exist?(current) ? File.realpath(current) : current
+    tail.empty? ? resolved : File.join(resolved, *tail)
+  end
+
+  # Returns true when `target_path` resolves to the same path or inode (including via
+  # symlinks or hardlinks) as `existing_path`.
+  def self.same_file_target?(target_path, existing_path)
+    return true if canonical_path(target_path) == canonical_path(existing_path)
+
+    File.exist?(target_path) && File.identical?(target_path, existing_path)
   end
 
   def self.safe_relative_path?(path)

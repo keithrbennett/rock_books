@@ -16,7 +16,7 @@ Command Line Switches:        [rock-books version #{RockBooks::VERSION} at https
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
 #{FORMAT_HELP_LINE}
 -h, --help                    show this help
--i, --input_dir DIR           input directory specification, default: '#{DEFAULT_INPUT_DIR}'
+-i, --input PATH              input directory (.txt) or .json/.yaml/.yml file, default: '#{DEFAULT_INPUT_DIR}'
 -o, --output_dir DIR          output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
 -r, --receipt_dir DIR         receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
 -s, --shell                   run in shell mode

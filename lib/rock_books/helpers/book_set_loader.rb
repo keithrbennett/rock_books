@@ -8,7 +8,8 @@ require_relative '../validation/book_set_validator'
 require_relative 'parse_helper'
 
 module RockBooks
-  # Entry point is `load` method. Loads files in a directory to instantiate a BookSet.
+  # Entry point is `load` method. Loads a BookSet from either a directory of *.txt
+  # documents or a single canonical .json, .yaml, or .yml input file.
   module BookSetLoader
     DOC_TYPES = [ChartOfAccounts::DOC_TYPE, *Journal::DOC_TYPES].freeze
     RESERVED_SHORT_NAMES = Validation::BookSetValidator::RESERVED_SHORT_NAMES
@@ -81,17 +82,46 @@ module RockBooks
       files_with_types.select { |_filespec, doc_type| target_doc_types.include?(doc_type) }.keys
     end
 
-    # Uses all *.txt files in the specified directory; uses @doc_type to determine which
-    # is the chart of accounts and which are journals.
-    # To exclude a file, omit the @doc_type line, or make the extension something other than .txt.
+    # Loads a BookSet from either a canonical JSON/YAML input file (.json, .yaml, .yml)
+    # or a directory of *.txt files (using @doc_type to identify the chart of accounts
+    # and journals; files without @doc_type or with another extension are ignored).
     #
-    # If there are errors in the files, raises a single error reporting all of them. The exceptions are
-    # that the contents of the files cannot be checked if any file is not valid UTF-8, or without exactly one
-    # chart of accounts.
+    # Accepts either a path String (or Pathname) or an options object responding to :input_dir.
+    # If there are errors in the input, raises a single error reporting all of them.
     module_function def load(input_dir_or_options, stderr: $stderr)
-      input_dir = input_dir_or_options.respond_to?(:input_dir) ?
+      input_path = input_dir_or_options.respond_to?(:input_dir) ?
         input_dir_or_options.input_dir : input_dir_or_options
+      input_path = input_path.to_path if input_path.respond_to?(:to_path)
 
+      unless input_path.is_a?(String) && !input_path.b.strip.empty?
+        raise Error, "Input path #{input_path.inspect} must be a non-empty String."
+      end
+
+      if input_path.include?("\0")
+        raise Error, "Input path #{input_path.inspect} contains a null byte."
+      end
+
+      if File.file?(input_path)
+        unless RockBooks.data_file_path?(input_path)
+          raise Error, "Input file '#{input_path}' must be a .json, .yaml, or .yml file, " \
+            'or pass a directory of .txt files.'
+        end
+
+        require_relative '../serialization/data_loader'
+        return Serialization::DataLoader.from_file(input_path, stderr: stderr)
+      end
+
+      return load_text_directory(input_path, stderr: stderr) if File.directory?(input_path)
+
+      if File.exist?(input_path)
+        raise Error, "Input path '#{input_path}' must be a directory of .txt files " \
+          'or a .json, .yaml, or .yml file.'
+      end
+
+      raise Error, "Input path '#{input_path}' does not exist."
+    end
+
+    module_function def load_text_directory(input_dir, stderr: $stderr)
       # Each file is read only once, so its type and its contents come from the same read.
       lines_by_file = read_input_files(input_dir)
       files_with_types = document_types(lines_by_file)

@@ -23,6 +23,7 @@ module RockBooks
       def render_before_reports(_run) = raise(NotImplementedError)
       def render_report(_report, _run) = raise(NotImplementedError)
       def render_after_reports(_run) = raise(NotImplementedError)
+      def fixed_output_path(_output_dir) = nil
 
       def report_path(output_dir, report)
         fragments = [output_dir, subdir, "#{report.short_name}.#{subdir}"]

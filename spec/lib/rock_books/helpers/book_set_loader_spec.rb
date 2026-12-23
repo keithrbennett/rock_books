@@ -365,4 +365,105 @@ RSpec.describe RockBooks::BookSetLoader do
         .to match([/Invalid date '2020-02-30'/, /2021-05-01 is not.*period of \(unknown\) to 2020-12-31/])
     end
   end
+
+  describe 'canonical JSON and YAML file inputs' do
+    let(:sample_book_set) { described_class.load(sample_input_dir) }
+
+    it 'loads .json, .yaml, and .yml files (both documents and data content) and accepts options objects' do
+      Dir.mktmpdir do |dir|
+        json_path = File.join(dir, 'books.json')
+        yaml_path = File.join(dir, 'books.yaml')
+        yml_path = File.join(dir, 'books.YML')
+        File.write(json_path, sample_book_set.to_json(content: 'documents'))
+        File.write(yaml_path, sample_book_set.to_yaml(content: 'documents'))
+        File.write(yml_path, sample_book_set.to_yaml(content: 'data'))
+
+        expect(described_class.load(json_path)).to eq(sample_book_set)
+        expect(described_class.load(build_run_options(input_dir: yaml_path, output_dir: dir)))
+          .to eq(sample_book_set)
+
+        data_loaded = described_class.load(yml_path)
+        expect(data_loaded.chart_of_accounts.accounts).to eq(sample_book_set.chart_of_accounts.accounts)
+        expect(data_loaded.journals.map(&:entries)).to eq(sample_book_set.journals.map(&:entries))
+      end
+    end
+
+    it 'forwards stderr: to DataLoader for own-account warnings' do
+      Dir.mktmpdir do |dir|
+        json_path = File.join(dir, 'warn.json')
+        File.write(json_path, JSON.pretty_generate(
+          'rockbooks_format_version' => 1,
+          'content'                  => 'data',
+          'chart_of_accounts'        => {
+            'doc_type'   => 'chart_of_accounts',
+            'title'      => 'Chart',
+            'entity'     => 'Test Corp',
+            'start_date' => '2020-01-01',
+            'end_date'   => '2020-12-31',
+            'accounts'   => [{ 'code' => 'ck', 'type' => 'asset', 'name' => 'Checking' }],
+          },
+          'journals'                 => [
+            {
+              'doc_type'        => 'journal',
+              'title'           => 'Checking',
+              'short_name'      => 'ck',
+              'account_code'    => 'ck',
+              'debit_or_credit' => 'credit',
+              'entries'         => [
+                {
+                  'date'        => '2020-05-01',
+                  'total'       => '10.00',
+                  'lines'       => [{ 'account_code' => 'ck', 'amount' => '10.00' }],
+                  'description' => 'Transfer to self',
+                },
+              ],
+            },
+          ]
+        ))
+
+        err = StringIO.new
+        loaded = described_class.load(json_path, stderr: err)
+        expect(loaded.journals.size).to eq(1)
+        expect(err.string)
+          .to include("Warning: Journal 'ck' entry on 2020-05-01 references the journal's own account 'ck'")
+      end
+    end
+
+    it 'treats a directory named with a .json extension as a text directory' do
+      Dir.mktmpdir do |dir|
+        json_named_dir = File.join(dir, 'books.json')
+        FileUtils.cp_r(sample_input_dir, json_named_dir)
+        expect(described_class.load(json_named_dir)).to eq(sample_book_set)
+      end
+    end
+
+    it 'rejects unsupported regular files, missing paths, invalid input types, and results files' do
+      Dir.mktmpdir do |dir|
+        txt_file = File.join(dir, 'chart.txt')
+        File.write(txt_file, "@doc_type: chart_of_accounts\n")
+        expect { described_class.load(txt_file) }
+          .to raise_error(RockBooks::Error, /must be a \.json, \.yaml, or \.yml file/)
+
+        results_file = File.join(dir, 'reports.json')
+        File.write(results_file, JSON.pretty_generate(
+          'rockbooks_format_version' => 1,
+          'content'                  => 'results',
+          'chart_of_accounts'        => {},
+          'journals'                 => [],
+          'results'                  => {}
+        ))
+        expect { described_class.load(results_file) }
+          .to raise_error(RockBooks::Error, /Unsupported content 'results'/)
+
+        expect { described_class.load(File.join(dir, 'does_not_exist')) }
+          .to raise_error(RockBooks::Error, /Input path .* does not exist/)
+        expect { described_class.load('') }
+          .to raise_error(RockBooks::Error, /must be a non-empty String/)
+        expect { described_class.load(nil) }
+          .to raise_error(RockBooks::Error, /must be a non-empty String/)
+        expect { described_class.load("bad\0path") }
+          .to raise_error(RockBooks::Error, /contains a null byte/)
+      end
+    end
+  end
 end

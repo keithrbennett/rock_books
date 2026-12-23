@@ -676,5 +676,74 @@ RSpec.describe RockBooks::BookSetReporter do
         end
       end
     end
+
+    it 'refuses to overwrite the -i input file (directly, via Pathname, symlink, or hardlink)' do
+      require 'pathname'
+      sample_book_set = RockBooks::BookSetLoader.load(sample_input_dir)
+
+      Dir.mktmpdir do |dir|
+        output_dir = File.join(dir, 'out')
+        json_dir = File.join(output_dir, 'json')
+        yaml_dir = File.join(output_dir, 'yaml')
+        FileUtils.mkdir_p(json_dir)
+        FileUtils.mkdir_p(yaml_dir)
+        input_json = File.join(json_dir, 'reports.json')
+        original = sample_book_set.to_json(content: 'documents')
+        File.write(input_json, original)
+
+        build_opts = ->(input_path, out_path) do
+          OpenStruct.new(
+            input_dir:         input_path,
+            output_dir:        out_path,
+            receipt_dir:       sample_receipt_dir,
+            extra_output_line: true,
+            do_receipts:       false
+          )
+        end
+
+        # Direct path (checked before html/ is created).
+        reporter = described_class.new(sample_book_set,
+          run_options: build_opts.(input_json, output_dir), formats: %w[html json])
+        suppress_output do
+          expect { reporter.generate }
+            .to raise_error(RockBooks::Error, /Refusing to overwrite input file/)
+        end
+        expect(File.read(input_json)).to eq(original)
+        expect(Dir.exist?(File.join(output_dir, 'html'))).to be false
+
+        # Pathname input_dir.
+        pathname_reporter = described_class.new(sample_book_set,
+          run_options: build_opts.(Pathname.new(input_json), output_dir), formats: :json)
+        suppress_output do
+          expect { pathname_reporter.generate }
+            .to raise_error(RockBooks::Error, /Refusing to overwrite input file/)
+        end
+        expect(File.read(input_json)).to eq(original)
+
+        # Symlinked output directory.
+        link_out = File.join(dir, 'out-link')
+        File.symlink(output_dir, link_out)
+        link_reporter = described_class.new(sample_book_set,
+          run_options: build_opts.(input_json, link_out), formats: :json)
+        suppress_output do
+          expect { link_reporter.generate }
+            .to raise_error(RockBooks::Error, /Refusing to overwrite input file/)
+        end
+        expect(File.read(input_json)).to eq(original)
+
+        # Hardlink at yaml/reports.yaml pointing to a separate input YAML file.
+        input_yaml = File.join(dir, 'source.yaml')
+        original_yaml = sample_book_set.to_yaml(content: 'documents')
+        File.write(input_yaml, original_yaml)
+        File.link(input_yaml, File.join(yaml_dir, 'reports.yaml'))
+        hardlink_reporter = described_class.new(sample_book_set,
+          run_options: build_opts.(input_yaml, output_dir), formats: :yaml)
+        suppress_output do
+          expect { hardlink_reporter.generate }
+            .to raise_error(RockBooks::Error, /Refusing to overwrite input file/)
+        end
+        expect(File.read(input_yaml)).to eq(original_yaml)
+      end
+    end
   end
 end

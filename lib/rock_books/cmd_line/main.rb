@@ -33,7 +33,7 @@ module RockBooks
     # sees only the value, so it cannot tell that from "--output_dir==DIR" or
     # "-o =DIR"; any value starting with '=' is rejected rather than guessed at. A
     # directory whose name really starts with '=' can be given as ./=NAME.
-    def expand_dir_option(value, description, short_option, long_option)
+    def expand_dir_option(value, description, short_option, long_option, placeholder: 'DIR')
       # The explanation is a separate argument: for the --option=value form, OptionParser
       # replaces the first argument with the option text, which would drop it.
       invalid = ->(reason) { OptionParser::InvalidArgument.new(value.inspect, "(#{reason})") }
@@ -42,8 +42,9 @@ module RockBooks
       raise invalid.("#{description} must not be blank") if value.b.delete_prefix('=').strip.empty?
 
       if value.start_with?('=')
-        raise invalid.("#{description} must not start with '='; use #{short_option} DIR, " \
-          "#{short_option}DIR, or #{long_option}=DIR (for a name starting with '=', use ./=NAME)")
+        raise invalid.("#{description} must not start with '='; use #{short_option} #{placeholder}, " \
+          "#{short_option}#{placeholder}, or #{long_option}=#{placeholder} " \
+          "(for a name starting with '=', use ./=NAME)")
       end
 
       File.expand_path(value)
@@ -87,9 +88,9 @@ module RockBooks
           selected_formats = OutputFormats.apply_cli_value(selected_formats, v)
         end
 
-        parser.on('-i', '--input_dir DIR',
-          "Input directory containing source data files, default: '#{DEFAULT_INPUT_DIR}'") do |v|
-          options.input_dir = expand_dir_option(v, 'input directory', '-i', '--input_dir')
+        parser.on('-i', '--input PATH',
+          "Input directory of .txt files or a .json/.yaml/.yml file, default: '#{DEFAULT_INPUT_DIR}'") do |v|
+          options.input_dir = expand_dir_option(v, 'input path', '-i', '--input', placeholder: 'PATH')
         end
 
         parser.on('-o', '--output_dir DIR',
