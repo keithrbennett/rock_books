@@ -5,7 +5,9 @@
 ### v0.14.0 (Unreleased)
 
 This release lets you choose which report output formats to write (`html`,
-`pdf`, `txt`, `json`, `yaml`) and changes the default to HTML only.
+`pdf`, `txt`, `json`, `yaml`), changes the default to HTML only, adds
+canonical JSON and YAML input/export support (`-i`/`--input` and
+`export_data`/`exp`), and refactors the document models and parsers.
 
 If you use RockBooks only from the command line, you can skip Breaking Changes:
 Ruby API below.

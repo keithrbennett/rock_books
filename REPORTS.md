@@ -11,9 +11,9 @@ zip file in a file explorer.)]
 
 By default, RockBooks generates HTML reports and the home page
 `rockbooks-reports/html/index.html`. To view the generated reports and their
-supporting documents, open `rockbooks-reports/html/index.html` (if only `pdf` or
-`txt` was requested with `-f`/`--format`, `index.html` is not generated and you
-can open files directly in `rockbooks-reports/pdf` or `rockbooks-reports/txt`).
+supporting documents, open `rockbooks-reports/html/index.html` (if `html` was
+not requested with `-f`/`--format`, `index.html` is not generated and you can
+open files directly in `rockbooks-reports/pdf`, `txt`, `json`, or `yaml`).
 Using a file explorer (e.g. _Explorer_ on Windows or _Finder_ on Mac) you can
 double-click `rockbooks-reports`, then double-click `html`, then double-click
 `index.html`. This should bring up a page looking something like this:
@@ -105,14 +105,68 @@ first day of the reporting period (usually January 1st), normally with a
 description such as "Beginning balances". The reports therefore list it along
 with that day's transactions, and include it in their totals.
 
-## HTML, PDF, and Text Formats
+## Report Output Formats (HTML, PDF, Text, JSON, and YAML)
 
 The simplest and most productive way to view the data is opening its
 `index.html` page in a web browser, so RockBooks writes HTML (`html`) only by
-default. You can also generate PDF (`pdf`) and plain-text (`txt`) reports with
-`-f`/`--format` (for example, `rock_books -f html,pdf,txt w`, or by setting
-`ROCKBOOKS_OPTIONS='--format html,pdf,txt'`), or in the interactive shell by
-passing formats to `w` (for example, `w :pdf` or `w 'html,pdf'`).
+default. You can also generate PDF (`pdf`), plain-text (`txt`), JSON (`json`),
+and YAML (`yaml`) reports with `-f`/`--format` (for example,
+`rock_books -f html,pdf,txt w` or `rock_books -f html,json,yaml w`, or by
+setting `ROCKBOOKS_OPTIONS`), or in the interactive shell by passing formats to
+`w` (for example, `w :pdf`, `w 'html,json'`, or `w :json, :yaml`).
+
+Unlike `html/`, `pdf/`, and `txt/` (which contain one file per report plus a
+`single-account/` subdirectory), `json/` and `yaml/` each contain a single
+whole-run file (`json/reports.json` and `yaml/reports.yaml`) with no
+`single-account/` subdirectory. When `html` is generated in the same run,
+`html/index.html` links directly to `../json/reports.json` and/or
+`../yaml/reports.yaml`.
+
+### JSON and YAML Report Format (`"content": "results"`)
+
+`json/reports.json` and `yaml/reports.yaml` contain the same canonical data
+structure (loading cleanly with `JSON.parse` or bare `YAML.safe_load`, with no
+Ruby-specific YAML tags):
+
+* Top-level keys: `rockbooks_format_version` (`1`), `content` (`"results"`),
+  `chart_of_accounts`, `journals`, and `results`.
+* `chart_of_accounts` and `journals` use the pure `"data"` input representation
+  (`accounts` and `entries`, without `text_file_name` or comment/spacing text
+  blocks).
+* `results` contains:
+  * `generated_at` (UTC ISO-8601 timestamp) and `rockbooks_version`
+  * `expanded_entries` (all entries in journal order, each with its expanded
+    `acct_amounts` postings using `account_code` and `amount`)
+  * `account_totals` (chart-ordered `by_account` map and `grand_total`)
+  * `journal_totals` (one object per journal in journal order, each with
+    `short_name`, chart-ordered `by_account`, and `grand_total`)
+  * `income_statement` (`income`, `expenses`, and `net_income`)
+  * `balance_sheet` (`assets`, `liabilities`, `equity` including
+    `current_period_retained_earnings`, and `grand_total`)
+  * `receipts` (omitted when `--no-receipts` is set): `missing`, `existing`, and
+    `unused`, with `missing` and `existing` de-duplicated per `(receipt,
+    journal)` pair.
+
+**Amount and sign conventions:**
+
+* All monetary values are exact decimal strings with two decimal places (e.g.
+  `"123.45"`, `"-495.00"`, `"0.00"` — never floating-point numbers and never
+  `"-0.00"`).
+* `expanded_entries[].acct_amounts`, `account_totals`, and `journal_totals` use
+  **raw double-entry debit/credit signs**: debits are positive and credits are
+  negative (so asset and expense balances are typically positive, while
+  liability, equity, and income balances are typically negative).
+* `income_statement` and `balance_sheet` use **statement presentation signs**
+  matching the HTML, PDF, and text financial statements: income, expenses,
+  assets, liabilities, and equity are shown with normal positive balances,
+  `net_income = income.total - expenses.total`, and
+  `balance_sheet.equity.total` includes `current_period_retained_earnings` so
+  that `assets.total == liabilities.total + equity.total`.
+
+`"content": "results"` files are report outputs, not input files, so
+`-i`/`--input` does not load them. To export canonical input files that can be
+loaded back into RockBooks, use `rock_books exp json` or `rock_books exp yaml`
+(see [MANUAL.md](MANUAL.md)).
 
 ## Browsing the Files
 
@@ -142,10 +196,14 @@ from its top. Here is a sample RockBooks data directory tree:
 ├── rockbooks-reports
 │   ├── html
 │   │   └── single-account
+│   ├── json
+│   │   └── reports.json
 │   ├── pdf
 │   │   └── single-account
-│   └── txt
-│       └── single-account
+│   ├── txt
+│   │   └── single-account
+│   └── yaml
+│       └── reports.yaml
 ├── statements
 │   ├── pnc-checking
 │   ├── pnc-visa
@@ -154,8 +212,8 @@ from its top. Here is a sample RockBooks data directory tree:
 ```
 
 Only subdirectories for the selected formats are created under
-`rockbooks-reports` (`html/` by default; `pdf/` and `txt/` when requested with
-`-f`/`--format`).
+`rockbooks-reports` (`html/` by default; `pdf/`, `txt/`, `json/`, and `yaml/`
+when requested with `-f`/`--format`).
 
 As an example of a useful directory that is not accessible via the other
 buttons, you can see a `govt` directory. This might be where the client has

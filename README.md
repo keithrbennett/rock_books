@@ -19,8 +19,9 @@ After entering the data in input files, a single command validates the input and
 generates the reports and home page. By default, HTML reports and a
 `rockbooks-reports/html/index.html` file are generated, linking to the reports,
 input documents, receipts, invoices, statements, worksheets, etc., in a unified
-interface. PDF and plain-text reports can also be requested with `-f`/`--format`
-(for example, `rock_books -f html,pdf,txt w`). This `index.html` is for viewing
+interface. PDF, plain-text, JSON, and YAML reports can also be requested with
+`-f`/`--format` (for example, `rock_books -f html,pdf,txt,json w`). This
+`index.html` is for viewing
 on your own computer, either by opening the file directly or by using a local
 web server started in the data directory, which limits browsing to that
 directory tree (and the targets of any symbolic links in it). See the security
@@ -52,7 +53,8 @@ accounting or bookkeeping principles is helpful but not absolutely necessary.
 To simplify its implementation, RockBooks assumes some conventions:
 
 * Input documents (chart of accounts, journals) are assumed to be in the
-  `rockbooks-inputs` directory.
+  `rockbooks-inputs` directory (or in a canonical `.json`, `.yaml`, or `.yml`
+  file passed with `-i`/`--input`).
 
 * The following directories are assumed to contain the appropriate content, or
   nothing at all. They are simply presented on the reports web page as
@@ -159,6 +161,34 @@ files report errors in this way.
 `check` ignores receipts; use `rock_books receipts x` to find missing and
 unused receipts. Run from the command line, it does not need a receipts
 directory. Starting the shell does, though, unless `--no-receipts` is specified.
+
+#### Exporting and Converting Data (JSON, YAML, and Text)
+
+You can export your input books to canonical JSON, YAML, or regenerated plain
+text with `export_data` (`exp`), and load `.json`, `.yaml`, or `.yml` files
+directly with `-i`/`--input`:
+
+```
+# Export to ./rockbooks-exports/json/documents.json (preserves comments/spacing)
+rock_books exp json
+
+# Export pure accounting data (no comments/filenames) to a specific YAML file
+rock_books --content data exp yaml books.yaml
+
+# Stream JSON to stdout (e.g. for jq or scripts)
+rock_books exp json -
+
+# Regenerate plain-text files from JSON/YAML with readable default spacing
+rock_books -i books.yaml --default_spacing exp txt out-inputs/
+
+# Validate or generate reports directly from a JSON or YAML input file
+rock_books -i books.json check
+rock_books -i books.json -f html,json w
+```
+
+See [MANUAL.md](MANUAL.md) for details on `export_data` and canonical input
+files, and [REPORTS.md](REPORTS.md) for the `json`/`yaml` report output format
+(`json/reports.json` and `yaml/reports.yaml`).
 
 #### Rendering Markdown Notes (`mkdown2pdf`)
 

@@ -32,17 +32,22 @@ reporting period (probably a year).
 
 Here are the subdirectories:
 
-* `rockbooks-inputs` - all input documents (chart of accounts, journals)
+* `rockbooks-inputs` - all plain-text input documents (chart of accounts,
+  journals). Override with `-i`/`--input`, which also accepts a single
+  canonical `.json`, `.yaml`, or `.yml` input file.
 * `rockbooks-reports` - all generated reports and web content. By default, only
   HTML (`html`) is written; use `-f`/`--format` (e.g.
-  `rock_books -f html,pdf,txt w`) or `ROCKBOOKS_OPTIONS` to select other
-  formats. RockBooks overwrites reports each time it writes them, but never
-  deletes any. Reports for accounts or journals that you have since removed
-  therefore stay in this directory, and formats not chosen in a run keep their
-  old files from earlier runs (including `html/index.html` after a run that does
-  not select HTML). To keep only current reports (for example, before zipping
-  the directory for your accountant), delete this directory before writing
-  reports.
+  `rock_books -f html,pdf,txt w` or `rock_books -f html,json w`) or
+  `ROCKBOOKS_OPTIONS` to select other formats (`pdf`, `txt`, `json`, `yaml`).
+  RockBooks overwrites reports each time it writes them, but never deletes any.
+  Reports for accounts or journals that you have since removed therefore stay
+  in this directory, and formats not chosen in a run keep their old files from
+  earlier runs (including `html/index.html` after a run that does not select
+  HTML). To keep only current reports (for example, before zipping the
+  directory for your accountant), delete this directory before writing reports.
+* `rockbooks-exports` - default output directory for `export_data` (`exp`) when
+  no explicit destination is given (created only when you run `exp`, keeping
+  exported input data separate from `rockbooks-reports`).
 * `receipts` - receipts and invoices from vendors
 * `invoices` - sales invoices (not invoices from vendors)
 * `statements` - downloaded statements from financial institutions, etc.
@@ -413,5 +418,65 @@ Per Diem allowance for conference trip
 ```
 
 
+### JSON and YAML Inputs and Exporting (`export_data`)
 
-    
+In addition to a directory of `.txt` files, RockBooks can export and load
+canonical JSON and YAML input files (`rockbooks_format_version: 1`) with no
+Ruby-specific YAML tags. Two input content kinds are supported:
+
+* **`documents` (default):** lossless document representation preserving each
+  document's `text_file_name` and ordered `items` (accounts/entries interleaved
+  with comment and blank-line text blocks). Exporting to `documents` and
+  regenerating `.txt` files preserves your comments and formatting.
+* **`data`:** pure accounting data only (`accounts` and `entries`, without
+  `text_file_name` or comment/spacing text blocks), convenient for scripts and
+  external tools.
+
+#### Loading JSON or YAML Inputs
+
+Pass a `.json`, `.yaml`, or `.yml` file to `-i` / `--input` with any command:
+
+```
+rock_books -i books.json check
+rock_books --input books.yaml -f html,json w
+```
+
+Note: `"content": "results"` files produced by `write_reports` (`reports.json`
+and `reports.yaml`) are report outputs and are rejected by `-i`/`--input`.
+
+#### Exporting Data (`export_data` / `exp`)
+
+Use `export_data` (or its short alias `exp`) to export the loaded books as
+`json`, `yaml`, or regenerated `txt` files (use `yaml`, not `yml`, as the
+format name):
+
+```
+exp FORMAT [DESTINATION]
+```
+
+* **Default destinations:** when `DESTINATION` is omitted, exports go under
+  `./rockbooks-exports/` (separate from `./rockbooks-reports/`):
+  * `rock_books exp json` -> `./rockbooks-exports/json/documents.json`
+  * `rock_books --content data exp yaml` -> `./rockbooks-exports/yaml/data.yaml`
+  * `rock_books exp txt` -> `./rockbooks-exports/txt/`
+* **Explicit destinations and stdout:** pass a file path for `json`/`yaml`, a
+  directory path for `txt`, or `'-'` (for `json`/`yaml` only) to write to
+  standard output without creating any directories:
+  ```
+  rock_books exp json books.json
+  rock_books exp json - | jq '.journals | length'
+  rock_books -i books.yaml --default_spacing exp txt regenerated-inputs/
+  ```
+* **Format-specific options:** `--content documents|data` applies only to
+  `json` and `yaml` exports; `--[no-]default_spacing` (inserting blank lines
+  when documents have no comment/spacing text blocks, such as after loading a
+  `data` file) applies only to `txt` exports. Mixing them on the command line
+  is rejected as an error.
+* **Interactive shell:** pass keyword options directly, e.g.
+  `exp :json, 'books.json', content: 'data'`, `exp :json, '-'`, or
+  `exp :txt, 'out-txt', default_spacing: true`. File and directory exports
+  return the written path(s); `'-'` writes to stdout and returns `nil`.
+* **Safety and receipts:** from the command line, `exp` does not require a
+  receipts directory, ignores `-f`/`--format`, and refuses to overwrite the
+  `-i`/`--input` file, directory, or member files.
+
