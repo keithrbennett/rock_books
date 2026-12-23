@@ -24,9 +24,9 @@ module RockBooks
 
       PACKAGED_DOCS = %w[LICENSE.txt MANUAL.md README.md RELEASE_NOTES.md REPORTS.md].freeze
       DEFAULT_REPORTS = %w[html/index.html html/balance_sheet.html].freeze
-      UNEXPECTED_DEFAULT_DIRS = %w[pdf txt].freeze
+      UNEXPECTED_DEFAULT_DIRS = %w[pdf txt json yaml].freeze
       ALL_REPORTS = %w[html/index.html html/balance_sheet.html pdf/balance_sheet.pdf
-        txt/balance_sheet.txt].freeze
+        txt/balance_sheet.txt json/reports.json yaml/reports.yaml].freeze
 
       # gem_file defaults to the one that bin/pre-release-check builds.
       def initialize(gem_file = nil)
@@ -119,14 +119,14 @@ module RockBooks
       # Each check returns nil on success, or a failure message.
       private def checks(version)
         {
-          'the documentation is packaged'                               => -> { check_docs },
-          'rock_books --help shows the version'                         => -> { check_help(version) },
-          'mkdown2pdf --version shows the version'                      =>
+          'the documentation is packaged'                     => -> { check_docs },
+          'rock_books --help shows the version'               => -> { check_help(version) },
+          'mkdown2pdf --version shows the version'            =>
             -> { check_mkdown2pdf_version(version) },
-          'rock_books check accepts the sample data'                    => -> { check_sample_data },
-          'rock_books write_reports writes HTML by default'             => -> { check_write_reports_default },
-          'rock_books -f html,pdf,txt write_reports writes all formats' => -> { check_write_reports_all },
-          'mkdown2pdf renders the manual'                               => -> { check_mkdown2pdf },
+          'rock_books check accepts the sample data'          => -> { check_sample_data },
+          'rock_books write_reports writes HTML by default'   => -> { check_write_reports_default },
+          'rock_books write_reports writes all formats'       => -> { check_write_reports_all },
+          'mkdown2pdf renders the manual'                     => -> { check_mkdown2pdf },
         }
       end
 
@@ -160,7 +160,7 @@ module RockBooks
 
       private def check_write_reports_all
         dir = reports_dir('reports-all')
-        cmd = sample_command('write_reports', extra_args: %w[-f html,pdf,txt], output_dir: dir)
+        cmd = sample_command('write_reports', extra_args: %w[-f html,pdf,txt,json,yaml], output_dir: dir)
         check_output('', *cmd) || missing_files(dir, ALL_REPORTS)
       end
 

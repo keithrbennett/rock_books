@@ -111,7 +111,7 @@ zero), so that assets equal liabilities plus equity.
 Command Line Switches:        [rock-books version x.y.z at https://github.com/keithrbennett/rock_books]
 
 -e, --[no-]extra_output_line  separate transactions with a blank line, default: true
--f, --format FORMATS          output formats (html, pdf, txt, or clear), repeatable, default: html
+-f, --format FORMATS          output formats (html, pdf, txt, json, yaml, or clear), repeatable, default: html
 -h, --help                    show this help
 -i, --input_dir DIR           input directory specification, default: './rockbooks-inputs'
 -o, --output_dir DIR          output (reports) directory specification, default: './rockbooks-reports'

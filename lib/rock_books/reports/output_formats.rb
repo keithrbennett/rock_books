@@ -2,8 +2,10 @@
 
 require_relative '../errors/format_error'
 require_relative 'formats/html_format'
+require_relative 'formats/json_format'
 require_relative 'formats/pdf_format'
 require_relative 'formats/txt_format'
+require_relative 'formats/yaml_format'
 
 module RockBooks
   module OutputFormats
@@ -14,6 +16,8 @@ module RockBooks
       Formats::HtmlFormat.new,
       Formats::PdfFormat.new,
       Formats::TxtFormat.new,
+      Formats::JsonFormat.new,
+      Formats::YamlFormat.new,
     ].freeze
     BY_NAME = ALL.to_h { |fmt| [fmt.name, fmt] }.freeze
 

@@ -12,10 +12,15 @@ RSpec.describe RockBooks::OutputFormats do
         .to eq(%i[pdf])
       expect(described_class.finalize_cli_selection(described_class.apply_cli_value(nil, 'txt')))
         .to eq(%i[txt])
+      expect(described_class.finalize_cli_selection(described_class.apply_cli_value(nil, 'json')))
+        .to eq(%i[json])
+      expect(described_class.finalize_cli_selection(described_class.apply_cli_value(nil, 'YAML')))
+        .to eq(%i[yaml])
       expect(described_class.finalize_cli_selection(described_class.apply_cli_value(nil, 'html, pdf')))
         .to eq(%i[html pdf])
-      expect(described_class.finalize_cli_selection(described_class.apply_cli_value(nil, 'txt,pdf,html')))
-        .to eq(%i[html pdf txt])
+      expect(described_class.finalize_cli_selection(
+        described_class.apply_cli_value(nil, 'yaml,txt,json,pdf,html')
+      )).to eq(%i[html pdf txt json yaml])
     end
 
     it 'adds formats across repeated calls and ignores duplicates' do
@@ -42,7 +47,7 @@ RSpec.describe RockBooks::OutputFormats do
       expect { described_class.finalize_cli_selection(selected) }.to raise_error(
         RockBooks::FormatError,
         "No output formats selected (selection was cleared with 'clear' and no formats followed). " \
-          'Valid formats: html, pdf, txt.'
+          'Valid formats: html, pdf, txt, json, yaml.'
       )
 
       selected = described_class.apply_cli_value(nil, 'html,clear')
@@ -58,50 +63,57 @@ RSpec.describe RockBooks::OutputFormats do
 
     it 'rejects blank, malformed, and unknown format values' do
       expect { described_class.apply_cli_value(nil, '') }.to raise_error(
-        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt.'
+        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt, json, yaml.'
       )
       expect { described_class.apply_cli_value(nil, '   ') }.to raise_error(
-        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt.'
+        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt, json, yaml.'
       )
       expect { described_class.apply_cli_value(nil, 'html,,pdf') }.to raise_error(
-        RockBooks::FormatError, "Empty format name in 'html,,pdf'. Valid formats: html, pdf, txt."
+        RockBooks::FormatError,
+        "Empty format name in 'html,,pdf'. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.apply_cli_value(nil, 'html,') }.to raise_error(
-        RockBooks::FormatError, "Empty format name in 'html,'. Valid formats: html, pdf, txt."
+        RockBooks::FormatError, "Empty format name in 'html,'. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.apply_cli_value(nil, ',html') }.to raise_error(
-        RockBooks::FormatError, "Empty format name in ',html'. Valid formats: html, pdf, txt."
+        RockBooks::FormatError, "Empty format name in ',html'. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.apply_cli_value(nil, '=html') }.to raise_error(
         RockBooks::FormatError,
-        "Unknown output format '=html'. Valid formats: html, pdf, txt. " \
+        "Unknown output format '=html'. Valid formats: html, pdf, txt, json, yaml. " \
           "Use '-f html' or '--format=html', not '-f=html'."
       )
       expect { described_class.apply_cli_value(nil, '=clear') }.to raise_error(
         RockBooks::FormatError,
-        "Unknown output format '=clear'. Valid formats: html, pdf, txt. " \
+        "Unknown output format '=clear'. Valid formats: html, pdf, txt, json, yaml. " \
           "Use '-f clear' or '--format=clear', not '-f=clear'."
       )
       expect { described_class.apply_cli_value(nil, '=') }.to raise_error(
         RockBooks::FormatError,
-        "Unknown output format '='. Valid formats: html, pdf, txt. " \
+        "Unknown output format '='. Valid formats: html, pdf, txt, json, yaml. " \
           "Use '-f html' or '--format=html', not '-f='."
       )
       expect { described_class.apply_cli_value(nil, '=bogus') }.to raise_error(
-        RockBooks::FormatError, "Unknown output format '=bogus'. Valid formats: html, pdf, txt."
+        RockBooks::FormatError,
+        "Unknown output format '=bogus'. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.apply_cli_value(nil, 'bogus,clear,html') }.to raise_error(
-        RockBooks::FormatError, "Unknown output format 'bogus'. Valid formats: html, pdf, txt."
+        RockBooks::FormatError,
+        "Unknown output format 'bogus'. Valid formats: html, pdf, txt, json, yaml."
+      )
+      expect { described_class.apply_cli_value(nil, 'yml') }.to raise_error(
+        RockBooks::FormatError,
+        "Unknown output format 'yml'. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.apply_cli_value(nil, 'html pdf') }.to raise_error(
         RockBooks::FormatError,
-        "Unknown output format 'html pdf'. Valid formats: html, pdf, txt. " \
+        "Unknown output format 'html pdf'. Valid formats: html, pdf, txt, json, yaml. " \
           'Separate multiple formats with commas.'
       )
 
       invalid_utf8 = (+"\xFFhtml").force_encoding(Encoding::UTF_8)
       expect { described_class.apply_cli_value(nil, invalid_utf8) }.to raise_error(
-        RockBooks::FormatError, /Unknown output format.*Valid formats: html, pdf, txt\./
+        RockBooks::FormatError, /Unknown output format.*Valid formats: html, pdf, txt, json, yaml\./
       )
       expect(described_class.apply_cli_value(nil, :pdf)).to eq(%i[pdf])
       [nil, 123].each do |bad|
@@ -141,21 +153,21 @@ RSpec.describe RockBooks::OutputFormats do
 
     it 'rejects empty values, nil, clear, nested arrays, and non-string/symbol types' do
       expect { described_class.parse_replacement([]) }.to raise_error(
-        RockBooks::FormatError, 'No output formats selected. Valid formats: html, pdf, txt.'
+        RockBooks::FormatError, 'No output formats selected. Valid formats: html, pdf, txt, json, yaml.'
       )
       expect { described_class.parse_replacement('') }.to raise_error(
-        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt.'
+        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt, json, yaml.'
       )
       expect { described_class.parse_replacement('   ') }.to raise_error(
-        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt.'
+        RockBooks::FormatError, 'No output format specified. Valid formats: html, pdf, txt, json, yaml.'
       )
       expect { described_class.parse_replacement(:clear) }.to raise_error(
         RockBooks::FormatError,
-        "Format 'clear' is only valid with -f/--format. Valid formats: html, pdf, txt."
+        "Format 'clear' is only valid with -f/--format. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.parse_replacement('clear,pdf') }.to raise_error(
         RockBooks::FormatError,
-        "Format 'clear' is only valid with -f/--format. Valid formats: html, pdf, txt."
+        "Format 'clear' is only valid with -f/--format. Valid formats: html, pdf, txt, json, yaml."
       )
       expect { described_class.parse_replacement(nil) }.to raise_error(
         RockBooks::FormatError, /Invalid output format nil \(NilClass\)/
@@ -174,18 +186,18 @@ RSpec.describe RockBooks::OutputFormats do
 
   describe '.default_hint' do
     it 'returns nil when no unselected formats exist' do
-      stub_const('RockBooks::OutputFormats::DEFAULT_NAMES', %i[html pdf txt].freeze)
+      stub_const('RockBooks::OutputFormats::DEFAULT_NAMES', %i[html pdf txt json yaml].freeze)
       expect(described_class.default_hint(mode: :cli)).to be_nil
       expect(described_class.default_hint(mode: :shell)).to be_nil
     end
 
     it 'returns the exact CLI and shell hints when html is the default' do
       expect(described_class.default_hint(mode: :cli)).to eq(
-        'Only html was written. Also available: pdf, txt. ' \
+        'Only html was written. Also available: pdf, txt, json, yaml. ' \
         'To choose formats, use -f/--format, for example: rock_books -f html,pdf w'
       )
       expect(described_class.default_hint(mode: :shell)).to eq(
-        'Only html was written. Also available: pdf, txt. ' \
+        'Only html was written. Also available: pdf, txt, json, yaml. ' \
         "To write another format, pass it to w, for example: w :pdf or w 'pdf'"
       )
     end

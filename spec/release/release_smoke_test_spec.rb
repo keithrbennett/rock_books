@@ -60,7 +60,7 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
     expect(result).to be_a(SystemExit)
     expect(out).to include('✗ the documentation is packaged: missing or empty: MANUAL.md',
       '✗ rock_books write_reports writes HTML by default',
-      '✗ rock_books -f html,pdf,txt write_reports writes all formats')
+      '✗ rock_books write_reports writes all formats')
     expect(err).to match(/ERROR: \d smoke test check\(s\) failed/)
   end
 
@@ -87,7 +87,7 @@ RSpec.describe RockBooks::Release::ReleaseSmokeTest do
       ✓ mkdown2pdf --version shows the version
       ✓ rock_books check accepts the sample data
       ✗ rock_books write_reports writes HTML by default: no reports
-      ✓ rock_books -f html,pdf,txt write_reports writes all formats
+      ✓ rock_books write_reports writes all formats
       ✓ mkdown2pdf renders the manual
     TEXT
     expect(err).to include('ERROR: 2 smoke test check(s) failed for rock_books.gem')

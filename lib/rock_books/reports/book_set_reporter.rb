@@ -255,8 +255,15 @@ module RockBooks
       end
 
       FileUtils.mkdir_p(output_dir)
-      per_report_formats.each do |fmt|
-        FileUtils.mkdir_p(File.join(output_dir, fmt.subdir, SINGLE_ACCT_SUBDIR))
+      formats.each do |fmt|
+        next unless fmt.subdir
+
+        target = if fmt.per_report?
+          File.join(output_dir, fmt.subdir, SINGLE_ACCT_SUBDIR)
+        else
+          File.join(output_dir, fmt.subdir)
+        end
+        FileUtils.mkdir_p(target)
       end
     rescue SystemCallError, ArgumentError, TypeError => e
       # mkdir_p may fail on output_dir itself (e.g. its parent is unwritable) or on

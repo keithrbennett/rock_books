@@ -5,7 +5,7 @@
 ### v0.14.0 (Unreleased)
 
 This release lets you choose which report output formats to write (`html`,
-`pdf`, `txt`) and changes the default to HTML only.
+`pdf`, `txt`, `json`, `yaml`) and changes the default to HTML only.
 
 If you use RockBooks only from the command line, you can skip Breaking Changes:
 Ruby API below.
@@ -13,10 +13,13 @@ Ruby API below.
 #### New Features
 
 * **Selectable output formats (`-f` / `--format`):** choose any combination of
-  `html`, `pdf`, and `txt` using comma-separated lists and/or repeated switches
-  (e.g. `rock_books -f html,pdf w`). Selections are processed left to right
-  from `ROCKBOOKS_OPTIONS` and the command line; `clear` empties the selection
-  at that point (e.g. `--format clear,pdf`).
+  `html`, `pdf`, `txt`, `json`, and `yaml` using comma-separated lists and/or
+  repeated switches (e.g. `rock_books -f html,pdf,json w`). `json` and `yaml`
+  write `<output_dir>/json/reports.json` and `<output_dir>/yaml/reports.yaml`
+  (`"content": "results"`), linked from `html/index.html` when `html` is also
+  selected. Selections are processed left to right from `ROCKBOOKS_OPTIONS` and
+  the command line; `clear` empties the selection at that point (e.g.
+  `--format clear,json`).
 * **Interactive shell `w` format arguments:** `w` accepts one or more formats
   that replace the startup selection for that call only, e.g. `w :pdf`,
   `w 'html,pdf'`, or `w :pdf, :txt`. Plain `w` uses the startup selection again.

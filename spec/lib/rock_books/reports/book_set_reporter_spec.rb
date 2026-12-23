@@ -605,5 +605,76 @@ RSpec.describe RockBooks::BookSetReporter do
         end
       end
     end
+
+    it 'generates json/reports.json and yaml/reports.yaml without creating per-report subdirs' do
+      require 'json'
+      require 'yaml'
+
+      Dir.mktmpdir do |output_dir|
+        opts = run_options_for(output_dir, do_receipts: true)
+        book_set = RockBooks::BookSetLoader.load(opts)
+        fixed_time = Time.new(2019, 1, 1, 12, 0, 0, '-05:00')
+        reporter = described_class.new(
+          book_set, run_options: opts, report_time: fixed_time, version: 'x.y.z',
+          formats: %w[json yaml]
+        )
+        suppress_output { reporter.generate }
+
+        expect(reporter.progress_bar.total).to eq(3)
+        expect(reporter.progress_bar).to be_complete
+        expect(Dir.exist?(File.join(output_dir, 'html'))).to be false
+        expect(Dir.exist?(File.join(output_dir, 'pdf'))).to be false
+        expect(Dir.exist?(File.join(output_dir, 'txt'))).to be false
+        expect(Dir.exist?(File.join(output_dir, 'json', 'single-account'))).to be false
+        expect(Dir.exist?(File.join(output_dir, 'yaml', 'single-account'))).to be false
+
+        json_path = File.join(output_dir, 'json', 'reports.json')
+        yaml_path = File.join(output_dir, 'yaml', 'reports.yaml')
+        expect(File.exist?(json_path)).to be true
+        expect(File.exist?(yaml_path)).to be true
+
+        parsed_json = JSON.parse(File.read(json_path))
+        parsed_yaml = YAML.safe_load_file(yaml_path)
+        expect(parsed_yaml).to eq(parsed_json)
+        expect(parsed_json['content']).to eq('results')
+        expect(parsed_json['results']['generated_at']).to eq('2019-01-01T17:00:00Z')
+        expect(parsed_json['results']['rockbooks_version']).to eq('x.y.z')
+        expect(parsed_json['results']['receipts']['existing'].size).to eq(1)
+      end
+
+      Dir.mktmpdir do |output_dir|
+        opts = run_options_for(output_dir, do_receipts: false)
+        book_set = RockBooks::BookSetLoader.load(opts)
+        reporter = described_class.new(
+          book_set, run_options: opts, report_time: Time.utc(2019, 1, 1), formats: %w[html json yaml]
+        )
+        suppress_output { reporter.generate }
+
+        index_html = File.read(File.join(output_dir, 'html', 'index.html'))
+        expect(index_html).to include('Reports in JSON and YAML Formats')
+        expect(index_html).to include('href="../json/reports.json"')
+        expect(index_html).to include('href="../yaml/reports.yaml"')
+
+        parsed = JSON.parse(File.read(File.join(output_dir, 'json', 'reports.json')))
+        expect(parsed['results']).not_to have_key('receipts')
+      end
+
+      unless Process.uid.zero?
+        Dir.mktmpdir do |output_dir|
+          json_dir = File.join(output_dir, 'json')
+          FileUtils.mkdir_p(json_dir)
+          File.chmod(0o500, json_dir)
+          begin
+            failing = build_reporter(output_dir, formats: :json)
+            suppress_output do
+              expect { failing.generate }.to raise_error(RockBooks::Error, /reports\.json/)
+              expect(failing.progress_bar).to be_stopped
+            end
+          ensure
+            File.chmod(0o700, json_dir)
+          end
+        end
+      end
+    end
   end
 end

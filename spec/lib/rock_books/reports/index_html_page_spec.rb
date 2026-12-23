@@ -55,6 +55,18 @@ RSpec.describe RockBooks::IndexHtmlPage do
     expect(html).to include('href="../txt"')
   end
 
+  it 'links directly to json/reports.json and yaml/reports.yaml when JSON and YAML are selected' do
+    json_html = render_with(%i[html json])
+    expect(json_html).to include('Reports in JSON Format')
+    expect(json_html).to include('href="../json/reports.json"')
+    expect(json_html).not_to include('href="../yaml/reports.yaml"')
+
+    all_html = render_with(%i[html pdf txt json yaml])
+    expect(all_html).to include('Reports in PDF, Text, JSON, and YAML Formats')
+    expect(all_html).to include('href="../pdf"', 'href="../txt"', 'href="../json/reports.json"',
+      'href="../yaml/reports.yaml"')
+  end
+
   it 'accepts format names and strings directly and canonicalizes format object arrays' do
     html = render_with(%i[txt pdf txt])
     expect(html).to include('Reports in PDF and Text Formats')

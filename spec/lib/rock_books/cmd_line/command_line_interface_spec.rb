@@ -262,7 +262,8 @@ RSpec.describe RockBooks::CommandLineInterface do
           [[[:pdf]]],
         ].each do |bad_args|
           result = :not_nil
-          expect { result = cli.w(*bad_args) }.to output(/Valid formats: html, pdf, txt\./i).to_stderr
+          expect { result = cli.w(*bad_args) }
+            .to output(/Valid formats: html, pdf, txt, json, yaml\./i).to_stderr
           expect(result).to be_nil
         end
       end
@@ -326,7 +327,7 @@ RSpec.describe RockBooks::CommandLineInterface do
       end
 
       it 'prints nothing when OutputFormats.default_hint returns nil' do
-        stub_const('RockBooks::OutputFormats::DEFAULT_NAMES', %i[html pdf txt].freeze)
+        stub_const('RockBooks::OutputFormats::DEFAULT_NAMES', RockBooks::OutputFormats.names.freeze)
         Dir.mktmpdir do |out_dir|
           cli = described_class.new(build_options(output_dir: out_dir, do_receipts: false))
           allow(RockBooks::BookSetReporter).to receive(:new)

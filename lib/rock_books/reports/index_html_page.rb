@@ -15,7 +15,7 @@ module RockBooks
       @context = context
       other_formats = resolve_formats(formats).select(&:index_link?)
       other_format_links = other_formats.map do |fmt|
-        { href: "../#{fmt.subdir}", label: "#{fmt.display_name} Format" }
+        { href: fmt.index_href, label: fmt.index_label }
       end
       @data = {
         metadata:              metadata,

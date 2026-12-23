@@ -14,6 +14,8 @@ module RockBooks
       def subdir = nil
       def per_report? = !subdir.nil?
       def index_link? = per_report? && name != :html
+      def index_href = "../#{subdir}"
+      def index_label = "#{display_name} Format"
       def writes_before_reports? = false
       def writes_after_reports? = false
       def before_reports_caption = nil
