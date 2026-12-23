@@ -141,7 +141,7 @@ RSpec.describe RockBooks::CommandLineInterface do
           interactive_mode: false))
 
         expect { cli.cmd_rep }.to raise_error(RockBooks::Error, /only available in shell mode/)
-        expect { cli.cmd_rec(['a']) }.to raise_error(RockBooks::Error, /disabled with --no-receipts/)
+        expect { cli.cmd_rec(['a']) }.to raise_error(RockBooks::Error, /disabled with --receipts false/)
       end
     end
 
@@ -457,7 +457,7 @@ RSpec.describe RockBooks::CommandLineInterface do
       begin
         ENV['ROCKBOOKS_OPTIONS'] = '-e false'
         ARGV.replace(['-i', sample_input_dir, '-o', sample_input_dir, '-r', sample_receipt_dir,
-          '--no-receipts', '-s', '-v', '-h'])
+          '--receipts', 'false', '-s', '-v', 'true', '-h'])
         opts = nil
         expect { opts = described_class.new.parse_command_line }.to output(/Run Options:/).to_stderr
 
@@ -475,15 +475,101 @@ RSpec.describe RockBooks::CommandLineInterface do
         shell_opts = described_class.new.parse_command_line
         expect(shell_opts.interactive_mode).to be true
 
-        ARGV.replace(['--extra_output_line', 'w'])
+        ARGV.replace(%w[--extra_output_line true w])
         long_opts = described_class.new.parse_command_line
         expect(long_opts.extra_output_line).to be true
         expect(ARGV).to eq(['w'])
 
-        ARGV.replace(['--no-extra_output_line', 'w'])
+        ARGV.replace(%w[--extra_output_line=false w])
         no_opts = described_class.new.parse_command_line
         expect(no_opts.extra_output_line).to be false
         expect(ARGV).to eq(['w'])
+      ensure
+        ARGV.replace(original_argv)
+        ENV['ROCKBOOKS_OPTIONS'] = original_env
+      end
+    end
+
+    it 'requires explicit Boolean values for -e, -v, --default_spacing, and --receipts' do
+      original_argv = ARGV.dup
+      original_env = ENV['ROCKBOOKS_OPTIONS']
+      begin
+        ENV.delete('ROCKBOOKS_OPTIONS')
+
+        # Defaults when omitted (default_spacing must remain nil).
+        ARGV.replace(['w'])
+        defaults = described_class.new.parse_command_line
+        expect(defaults.extra_output_line).to be true
+        expect(defaults.verbose_mode).to be_nil
+        expect(defaults.default_spacing).to be_nil
+        expect(defaults.do_receipts).to be true
+        expect(ARGV).to eq(['w'])
+
+        # Valid forms across all four options, covering all accepted TrueClass values.
+        [
+          [%w[-v true w],                  :verbose_mode,      true],
+          [%w[-vfalse w],                  :verbose_mode,      false],
+          [%w[--verbose=false w],          :verbose_mode,      false],
+          [%w[--verbose + w],              :verbose_mode,      true],
+          [%w[-e true -e false w],         :extra_output_line, false],
+          [%w[-efalse w],                  :extra_output_line, false],
+          [%w[--extra_output_line=true w], :extra_output_line, true],
+          [%w[--extra_output_line - w],    :extra_output_line, false],
+          [%w[--receipts no w],            :do_receipts,       false],
+          [%w[--receipts=yes w],           :do_receipts,       true],
+          [%w[--receipts n w],             :do_receipts,       false],
+          [%w[--receipts y w],             :do_receipts,       true],
+          [%w[--default_spacing t w],      :default_spacing,   true],
+          [%w[--default_spacing=f w],      :default_spacing,   false],
+        ].each do |args, attr, expected|
+          ARGV.replace(args.dup)
+          opts = nil
+          suppress_output { opts = described_class.new.parse_command_line }
+          expect(opts.public_send(attr)).to be(expected), "for #{args.inspect}"
+          expect(ARGV).to eq(['w']), "for #{args.inspect}"
+        end
+
+        # ROCKBOOKS_OPTIONS values are overridden by later command-line values.
+        ENV['ROCKBOOKS_OPTIONS'] = '-v true -e false --receipts false --default_spacing true'
+        ARGV.replace(%w[-v false -e true --receipts yes --default_spacing false w])
+        overridden = described_class.new.parse_command_line
+        expect(overridden.verbose_mode).to be false
+        expect(overridden.extra_output_line).to be true
+        expect(overridden.do_receipts).to be true
+        expect(overridden.default_spacing).to be false
+        expect(ARGV).to eq(['w'])
+        ENV.delete('ROCKBOOKS_OPTIONS')
+
+        # Missing, invalid, combined, '='-short, and removed --no- forms.
+        [
+          [%w[-e w],                     OptionParser::InvalidArgument],
+          [%w[--extra_output_line w],    OptionParser::InvalidArgument],
+          [%w[-v w],                     OptionParser::InvalidArgument],
+          [%w[--verbose w],              OptionParser::InvalidArgument],
+          [%w[--default_spacing w],      OptionParser::InvalidArgument],
+          [%w[--receipts w],             OptionParser::InvalidArgument],
+          [['-e'],                       OptionParser::MissingArgument],
+          [['--extra_output_line'],      OptionParser::MissingArgument],
+          [['-v'],                       OptionParser::MissingArgument],
+          [['--verbose'],                OptionParser::MissingArgument],
+          [['--default_spacing'],        OptionParser::MissingArgument],
+          [['--receipts'],               OptionParser::MissingArgument],
+          [%w[-ev w],                    OptionParser::InvalidArgument],
+          [%w[-ve w],                    OptionParser::InvalidArgument],
+          [%w[-e=false w],               OptionParser::InvalidArgument],
+          [%w[-v=false w],               OptionParser::InvalidArgument],
+          [%w[--no-extra_output_line w], OptionParser::InvalidOption],
+          [%w[--no-verbose w],           OptionParser::InvalidOption],
+          [%w[--no-default_spacing w],   OptionParser::InvalidOption],
+          [%w[--no-receipts w],          OptionParser::InvalidOption],
+          [%w[-v -h],                    OptionParser::InvalidArgument],
+          [%w[-h -v],                    OptionParser::MissingArgument],
+          [%w[-h --no-receipts],         OptionParser::InvalidOption],
+        ].each do |args, error_class|
+          ARGV.replace(args.dup)
+          expect { described_class.new.parse_command_line }
+            .to raise_error(error_class), "for #{args.inspect}"
+        end
       ensure
         ARGV.replace(original_argv)
         ENV['ROCKBOOKS_OPTIONS'] = original_env
@@ -579,7 +665,7 @@ RSpec.describe RockBooks::CommandLineInterface do
         # Unknown or emptied format fails every command (-h, proj, check) and before -v dump.
         [['-f', 'bogus'], ['-f', 'clear']].each do |bad_args|
           [['-h'], ['proj'], ['check']].each do |cmd_args|
-            ARGV.replace([*bad_args, '-v', *cmd_args])
+            ARGV.replace([*bad_args, '-v', 'true', *cmd_args])
             expect do
               expect { described_class.new.parse_command_line }.to raise_error(RockBooks::FormatError)
             end.not_to output(/Run Options:/).to_stderr
@@ -660,7 +746,7 @@ RSpec.describe RockBooks::CommandLineInterface do
       end
     end
 
-    it 'parses --content and --[no-]default_spacing and runs export_data via CLI and shell' do
+    it 'parses --content and --default_spacing and runs export_data via CLI and shell' do
       original_argv = ARGV.dup
       original_env = ENV['ROCKBOOKS_OPTIONS']
       begin
@@ -671,10 +757,10 @@ RSpec.describe RockBooks::CommandLineInterface do
         expect(opts.export_content).to eq('data')
         expect(opts.default_spacing).to be_nil
 
-        ARGV.replace(['--default_spacing', 'exp', 'txt'])
+        ARGV.replace(%w[--default_spacing true exp txt])
         expect(described_class.new.parse_command_line.default_spacing).to be true
 
-        ARGV.replace(['--no-default_spacing', 'exp', 'txt'])
+        ARGV.replace(%w[--default_spacing false exp txt])
         expect(described_class.new.parse_command_line.default_spacing).to be false
 
         ARGV.replace(['--content', 'results', 'exp', 'json'])
@@ -684,7 +770,7 @@ RSpec.describe RockBooks::CommandLineInterface do
         # CLI export_data does not require receipts directory, ignores -f, and keeps -v off stdout.
         Dir.mktmpdir do |dir|
           ENV['ROCKBOOKS_OPTIONS'] = '-f pdf'
-          ARGV.replace(['-v', '-i', sample_input_dir, '-r', '/no/such/receipts', 'exp', 'json', '-'])
+          ARGV.replace(['-v', 'true', '-i', sample_input_dir, '-r', '/no/such/receipts', 'exp', 'json', '-'])
           _result, out, err = capture_output { described_class.new.call }
           expect(err).to include('Run Options:')
           expect(JSON.parse(out)['content']).to eq('documents')
@@ -699,7 +785,7 @@ RSpec.describe RockBooks::CommandLineInterface do
 
           txt_out = File.join(dir, 'regenerated-txt')
           ARGV.replace([
-            '-i', yaml_out, '-r', '/no/such/receipts', '--default_spacing', 'exp', 'txt', txt_out
+            '-i', yaml_out, '-r', '/no/such/receipts', '--default_spacing', 'true', 'exp', 'txt', txt_out
           ])
           expect { described_class.new.call }.to output("Wrote 4 file(s) to #{txt_out}\n").to_stdout
           expect(RockBooks::BookSetLoader.load(txt_out).journals.size).to eq(3)

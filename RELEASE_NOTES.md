@@ -53,11 +53,11 @@ Ruby API below.
 * **`export_data` (`exp`) command (CLI and interactive shell):** export a book
   set's canonical inputs as `json`, `yaml`, or regenerated `txt` files (e.g.
   `rock_books exp json`, `rock_books --content data exp yaml books.yaml`,
-  `rock_books exp json -` for stdout, or `rock_books --default_spacing exp
-  txt`). Exports default to `./rockbooks-exports/` (keeping
-  `./rockbooks-reports/` for reports), do not require a receipts directory,
-  refuse to overwrite `-i`, and accept `content:` / `default_spacing:` keyword
-  options in the interactive shell.
+  `rock_books exp json -` for stdout, or
+  `rock_books --default_spacing true exp txt`). Exports default to
+  `./rockbooks-exports/` (keeping `./rockbooks-reports/` for reports), do not
+  require a receipts directory, refuse to overwrite `-i`, and accept `content:`
+  / `default_spacing:` keyword options in the interactive shell.
 * **Canonical JSON and YAML input files via `-i` / `--input`:** `-i` /
   `--input` and `BookSetLoader.load` now accept either a directory of `.txt`
   files (as before) or a single `.json`, `.yaml`, or `.yml` file in canonical
@@ -103,9 +103,20 @@ Ruby API below.
   including `w`, `check`, `c`, `jo`, `h`, `proj`, and `rel`) now reject extra
   arguments as a `BadCommandError` (for example, `rock_books w pdf` or
   `rock_books check foo`) instead of silently ignoring them.
+* **Boolean options now require explicit values:** `-e`/`--extra_output_line`,
+  `-v`/`--verbose`, and `--receipts` now require an explicit Boolean value
+  (`true`, `t`, `yes`, `y`, `+` or `false`, `f`, `no`, `n`, `-`). Bare and
+  `--no-` forms are no longer accepted; update any scripts, aliases, or
+  `ROCKBOOKS_OPTIONS` values:
+  * `-v` / `--verbose` -> `-v true` / `--verbose true`
+  * `--no-verbose` -> `-v false` / `--verbose false`
+  * `-e` / `--extra_output_line` -> `-e true` / `--extra_output_line true`
+  * `--no-extra_output_line` -> `-e false` / `--extra_output_line false`
+  * `--receipts` -> `--receipts true`
+  * `--no-receipts` -> `--receipts false`
 * **`-v` / `--verbose` writes to stderr:** `Run Options:` output from `-v` /
   `--verbose` is now written to stderr instead of stdout so stdout-piped
-  commands such as `rock_books -v exp json -` remain clean.
+  commands such as `rock_books -v true exp json -` remain clean.
 * **`-h` / `--help` shows help only:** `-h`/`--help` now replaces any remaining
   command and arguments with `help` and turns off shell mode (`-s`), so
   `rock_books w -h` and `rock_books -s -h` (including with `-s` in

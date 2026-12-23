@@ -239,7 +239,7 @@ module RockBooks
 
     def cmd_rec(options)
       unless RockBooks.receipts_enabled?(run_options)
-        raise Error, 'Receipt processing was requested but has been disabled with --no-receipts.'
+        raise Error, 'Receipt processing was requested but has been disabled with --receipts false.'
       end
 
       ReceiptsCommand.new(

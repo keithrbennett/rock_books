@@ -5,25 +5,33 @@ require_relative '../reports/output_formats'
 require_relative '../version'
 
 module RockBooks
-  FORMAT_HELP_LINE = '-f, --format FORMATS          output formats ' \
+  FORMAT_HELP_LINE = '-f, --format FORMATS             output formats ' \
     "(#{OutputFormats.names.join(', ')}, or #{OutputFormats::CLEAR_KEYWORD}), " \
     "repeatable, default: #{OutputFormats::DEFAULT_NAMES.join(', ')}".freeze
 
+  INPUT_HELP_LINE = '-i, --input PATH                 input directory (.txt) or ' \
+    ".json/.yaml/.yml file, default: '#{DEFAULT_INPUT_DIR}'".freeze
+
+  DEFAULT_SPACING_HELP_LINE = '    --default_spacing BOOLEAN    add blank lines in ' \
+    'export_data txt output when no comments/spacing, default: false'
+
   # Printed by the 'h' command, and when a command is missing or unrecognized.
   HELP_TEXT = "
-Command Line Switches:        [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
+Command Line Switches:           [rock-books version #{RockBooks::VERSION} at https://github.com/keithrbennett/rock_books]
 
--e, --[no-]extra_output_line  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
+-e, --extra_output_line BOOLEAN  separate transactions with a blank line, default: #{RockBooks::DEFAULT_EXTRA_LINE_ENABLED}
 #{FORMAT_HELP_LINE}
--h, --help                    show this help
--i, --input PATH              input directory (.txt) or .json/.yaml/.yml file, default: '#{DEFAULT_INPUT_DIR}'
--o, --output_dir DIR          output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
--r, --receipt_dir DIR         receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
--s, --shell                   run in shell mode
--v, --[no-]verbose            verbose mode
-    --content KIND            export_data content kind (documents or data), default: documents
-    --[no-]default_spacing    add blank lines in export_data txt output when no comments/spacing
-    --[no-]receipts           include or disable receipt reporting and validation
+-h, --help                       show this help
+#{INPUT_HELP_LINE}
+-o, --output_dir DIR             output (reports) directory specification, default: '#{DEFAULT_OUTPUT_DIR}'
+-r, --receipt_dir DIR            receipts directory, default: '#{DEFAULT_RECEIPT_DIR}'
+-s, --shell                      run in shell mode
+-v, --verbose BOOLEAN            verbose mode, default: false
+    --content KIND               export_data content kind (documents or data), default: documents
+#{DEFAULT_SPACING_HELP_LINE}
+    --receipts BOOLEAN           include or disable receipt reporting and validation, default: true
+
+BOOLEAN values: true, t, yes, y, + for true; false, f, no, n, - for false.
 
 Commands:
 

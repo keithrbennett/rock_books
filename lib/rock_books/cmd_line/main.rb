@@ -73,12 +73,11 @@ module RockBooks
           options.suppress_command_line_validation = true
         end
 
-        message = 'Include an extra line separating transactions in the output, ' \
+        parser.on(
+          '-e', '--extra_output_line BOOLEAN', TrueClass,
+          'Include an extra line separating transactions in the output, ' \
           "default: #{DEFAULT_EXTRA_LINE_ENABLED}"
-        parser.on('-e [FLAG]', TrueClass, message) do |v|
-          options.extra_output_line = (v.nil? || v)
-        end
-        parser.on('--[no-]extra_output_line', message) do |v|
+        ) do |v|
           options.extra_output_line = v
         end
 
@@ -108,7 +107,7 @@ module RockBooks
           options.interactive_mode = true
         end
 
-        parser.on('-v', '--[no-]verbose', 'Verbose mode') do |v|
+        parser.on('-v', '--verbose BOOLEAN', TrueClass, 'Verbose mode, default: false') do |v|
           options.verbose_mode = v
         end
 
@@ -125,12 +124,18 @@ module RockBooks
           options.export_content = normalized
         end
 
-        parser.on('', '--[no-]default_spacing',
-          'Add blank lines in export_data txt output when documents have no comments/spacing') do |v|
+        parser.on(
+          '', '--default_spacing BOOLEAN', TrueClass,
+          'Add blank lines in export_data txt output when documents have no comments/spacing, ' \
+          'default: false'
+        ) do |v|
           options.default_spacing = v
         end
 
-        parser.on('', '--[no-]receipts', 'Include report on existing and missing receipts.') do |v|
+        parser.on(
+          '', '--receipts BOOLEAN', TrueClass,
+          'Include or disable receipt reporting and validation, default: true'
+        ) do |v|
           options.do_receipts = v
         end
       end.parse!

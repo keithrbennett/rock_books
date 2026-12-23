@@ -64,7 +64,7 @@ stop it as soon as you are finished.
 In order to make the transactions easier to differentiate from each other, an
 extra new line is added to separate them. If you prefer not to have this extra
 new line (for example, to print the reports to paper more compactly), you can
-disable it using the `--no-extra_output_line` (or `-e false`) command line
+disable it using the `--extra_output_line false` (or `-e false`) command line
 switch.
 
 ## Initially Submitted Data is Not Necessarily Final
@@ -143,8 +143,8 @@ Ruby-specific YAML tags):
   * `income_statement` (`income`, `expenses`, and `net_income`)
   * `balance_sheet` (`assets`, `liabilities`, `equity` including
     `current_period_retained_earnings`, and `grand_total`)
-  * `receipts` (omitted when `--no-receipts` is set): `missing`, `existing`, and
-    `unused`, with `missing` and `existing` de-duplicated per `(receipt,
+  * `receipts` (omitted when `--receipts false` is set): `missing`, `existing`,
+    and `unused`, with `missing` and `existing` de-duplicated per `(receipt,
     journal)` pair.
 
 **Amount and sign conventions:**

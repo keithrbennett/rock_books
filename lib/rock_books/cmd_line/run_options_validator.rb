@@ -21,7 +21,7 @@ module RockBooks
       return if errors.empty?
 
       receipts_help = <<~HEREDOC
-        * Unless receipt handling is disabled with the --no-receipts option,
+        * Unless receipt handling is disabled with --receipts false,
           a directory where receipts can or will be stored.
           The default directory for this is #{DEFAULT_RECEIPT_DIR} and can be overridden
           with the -r/--receipt_dir option.

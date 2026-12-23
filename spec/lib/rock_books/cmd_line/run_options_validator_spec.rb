@@ -54,7 +54,7 @@ RSpec.describe RockBooks::RunOptionsValidator do
           "Receipts directory '/no/receipts' does not exist.\n\nRunning this program assumes"
         )
         expect(error.message).to match(/^\* an input directory/).and match(/^  with the -r/)
-        expect(error.message).to include('--input')
+        expect(error.message).to include('--input', '--receipts false')
       }
   end
 

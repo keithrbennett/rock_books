@@ -465,13 +465,13 @@ exp FORMAT [DESTINATION]
   ```
   rock_books exp json books.json
   rock_books exp json - | jq '.journals | length'
-  rock_books -i books.yaml --default_spacing exp txt regenerated-inputs/
+  rock_books -i books.yaml --default_spacing true exp txt regenerated-inputs/
   ```
 * **Format-specific options:** `--content documents|data` applies only to
-  `json` and `yaml` exports; `--[no-]default_spacing` (inserting blank lines
-  when documents have no comment/spacing text blocks, such as after loading a
-  `data` file) applies only to `txt` exports. Mixing them on the command line
-  is rejected as an error.
+  `json` and `yaml` exports; `--default_spacing BOOLEAN` (inserting blank
+  lines when documents have no comment/spacing text blocks, such as after
+  loading a `data` file) applies only to `txt` exports. Mixing them on the
+  command line is rejected as an error.
 * **Interactive shell:** pass keyword options directly, e.g.
   `exp :json, 'books.json', content: 'data'`, `exp :json, '-'`, or
   `exp :txt, 'out-txt', default_spacing: true`. File and directory exports

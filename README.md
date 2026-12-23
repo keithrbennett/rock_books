@@ -110,19 +110,21 @@ zero), so that assets equal liabilities plus equity.
 #### RockBooks Help Text
 
 ```
-Command Line Switches:        [rock-books version x.y.z at https://github.com/keithrbennett/rock_books]
+Command Line Switches:           [rock-books version x.y.z at https://github.com/keithrbennett/rock_books]
 
--e, --[no-]extra_output_line  separate transactions with a blank line, default: true
--f, --format FORMATS          output formats (html, pdf, txt, json, yaml, or clear), repeatable, default: html
--h, --help                    show this help
--i, --input PATH              input directory (.txt) or .json/.yaml/.yml file, default: './rockbooks-inputs'
--o, --output_dir DIR          output (reports) directory specification, default: './rockbooks-reports'
--r, --receipt_dir DIR         receipts directory, default: './receipts'
--s, --shell                   run in shell mode
--v, --[no-]verbose            verbose mode
-    --content KIND            export_data content kind (documents or data), default: documents
-    --[no-]default_spacing    add blank lines in export_data txt output when no comments/spacing
-    --[no-]receipts           include or disable receipt reporting and validation
+-e, --extra_output_line BOOLEAN  separate transactions with a blank line, default: true
+-f, --format FORMATS             output formats (html, pdf, txt, json, yaml, or clear), repeatable, default: html
+-h, --help                       show this help
+-i, --input PATH                 input directory (.txt) or .json/.yaml/.yml file, default: './rockbooks-inputs'
+-o, --output_dir DIR             output (reports) directory specification, default: './rockbooks-reports'
+-r, --receipt_dir DIR            receipts directory, default: './receipts'
+-s, --shell                      run in shell mode
+-v, --verbose BOOLEAN            verbose mode, default: false
+    --content KIND               export_data content kind (documents or data), default: documents
+    --default_spacing BOOLEAN    add blank lines in export_data txt output when no comments/spacing, default: false
+    --receipts BOOLEAN           include or disable receipt reporting and validation, default: true
+
+BOOLEAN values: true, t, yes, y, + for true; false, f, no, n, - for false.
 
 Commands:
 
@@ -160,7 +162,8 @@ files report errors in this way.
 
 `check` ignores receipts; use `rock_books receipts x` to find missing and
 unused receipts. Run from the command line, it does not need a receipts
-directory. Starting the shell does, though, unless `--no-receipts` is specified.
+directory. Starting the shell does, though, unless `--receipts false` is
+specified.
 
 #### Exporting and Converting Data (JSON, YAML, and Text)
 
@@ -179,7 +182,7 @@ rock_books --content data exp yaml books.yaml
 rock_books exp json -
 
 # Regenerate plain-text files from JSON/YAML with readable default spacing
-rock_books -i books.yaml --default_spacing exp txt out-inputs/
+rock_books -i books.yaml --default_spacing true exp txt out-inputs/
 
 # Validate or generate reports directly from a JSON or YAML input file
 rock_books -i books.json check
