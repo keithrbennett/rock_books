@@ -1,0 +1,28 @@
+# Example YAML payee rules for RockBooks CSV automation.
+# Copy and adapt this file for your own chart of accounts and vendors,
+# or generate a starter file with extract_payee_rules.rb.
+#
+# Descriptions are optional: extract_payee_rules.rb omits them so
+# transaction-specific notes are never copied across years. Add `description:`
+# manually only for recurring charges that always share the same label.
+---
+exact:
+  GOOGLE *WORKSPACE: sw.exp
+  DROPBOX FAX MONTHLY: inet.fees
+  ANNUAL MEMBERSHIP FEE:
+    account_code: bank.fees
+    description: Credit card annual fee
+
+patterns:
+  - match: '\AHEROKU\*\s+'
+    account_code: inet.fees
+    description: Heroku web hosting
+    receipt: 'multi/%{year}-heroku-web-hosting.pdf'
+  - match: '\ACanva\*\s+'
+    account_code: sw.exp
+
+always_review:
+  - '\AAMAZON MKTPL'
+  - '\AAMAZON MKTPLACE PMTS\z'
+  - '\AWWW COSTCO COM\z'
+  - '\AAPPLE\.COM/BILL\z'
